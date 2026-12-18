@@ -1,0 +1,698 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Chess, type Color, type Square } from 'chess.js'
+import { Chessboard } from 'react-chessboard'
+import { detectOpening } from '../data/openings'
+import { isBookLine } from '../data/openings'
+import type { BoardTheme } from '../data/themes'
+import { MoveHistory } from './MoveHistory'
+import { PlayerBar } from './PlayerBar'
+import { PromotionDialog } from './PromotionDialog'
+import { ReviewPanel } from './ReviewPanel'
+import { isPromotionMove, legalTargets, parseUciMove } from '../lib/chessUtils'
+import { inviteUrl, loadIdentity, saveOnlineCode } from '../lib/identity'
+import {
+  answerDraw,
+  asGame,
+  claimSeat,
+  createRematch,
+  fetchGame,
+  flagGame,
+  offerDraw,
+  remainingMs,
+  resignGame,
+  resultCopy,
+  seatOf,
+  submitMove,
+  type ChessGameRow,
+  type Seat,
+} from '../lib/online'
+import { replayTo } from '../lib/replay'
+import { classifyMove, scoreToCp, summarize, terminalScore, type ReviewSummary } from '../lib/review'
+import { playSound, unlockAudio, type SoundKind } from '../lib/sounds'
+import { supabase } from '../lib/supabaseClient'
+import { StockfishEngine, type SearchResult } from '../lib/engine'
+import { START_FEN, type PromotionPiece } from '../types'
+
+type OnlineGameProps = {
+  code: string
+  theme: BoardTheme
+  muted: boolean
+  onHome: () => void
+  onOpenCode: (code: string) => void
+}
+
+function soundFor(chess: Chess, flags: { capture: boolean; castle: boolean; promotion: boolean }): SoundKind {
+  if (chess.isGameOver()) return 'end'
+  if (chess.isCheck()) return 'check'
+  if (flags.promotion) return 'promotion'
+  if (flags.castle) return 'castle'
+  if (flags.capture) return 'capture'
+  return 'move'
+}
+
+export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGameProps) {
+  const identity = useMemo(() => loadIdentity(), [])
+  const [game, setGame] = useState<ChessGameRow | null>(null)
+  const [seat, setSeat] = useState<Seat>('spectator')
+  const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+  const [present, setPresent] = useState<Record<string, true>>({})
+  const [selected, setSelected] = useState<Square | null>(null)
+  const [pending, setPending] = useState<{ from: Square; to: Square } | null>(null)
+  const [confirmResign, setConfirmResign] = useState(false)
+  const [viewPly, setViewPly] = useState<number | null>(null)
+  const [copied, setCopied] = useState('')
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [review, setReview] = useState<ReviewSummary | null>(null)
+  const [reviewProgress, setReviewProgress] = useState<number | null>(null)
+  const gameRef = useRef<ChessGameRow | null>(null)
+  const heardMoves = useRef(-1)
+  const flagSent = useRef(false)
+  const boardRef = useRef<HTMLDivElement | null>(null)
+  gameRef.current = game
+
+  const applyRow = (next: ChessGameRow | null) => {
+    if (!next) return
+    setGame((current) => (!current || next.version >= current.version ? next : current))
+    setSeat(seatOf(next, identity.token))
+    const mine = seatOf(next, identity.token)
+    if (mine !== 'spectator' && (next.status === 'waiting' || next.status === 'active')) saveOnlineCode(next.code)
+    if (next.status === 'finished' || next.status === 'abandoned') saveOnlineCode(null)
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    const connect = async () => {
+      try {
+        const row = await fetchGame(code)
+        if (cancelled) return
+        if (!row) {
+          setError('No game found for that code')
+          return
+        }
+        const mine = seatOf(row, identity.token)
+        if (mine === 'spectator' && row.status === 'waiting') {
+          const claimed = await claimSeat(row, identity.token, identity.name)
+          if (cancelled) return
+          if (claimed) {
+            applyRow(claimed)
+            return
+          }
+          const fresh = await fetchGame(code)
+          if (!cancelled) applyRow(fresh ?? row)
+          return
+        }
+        applyRow(row)
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not join the game')
+      }
+    }
+    void connect()
+
+    const channel = supabase.channel(`room:${code}`, {
+      config: { presence: { key: identity.token } },
+    })
+    channel
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chess_games', filter: `code=eq.${code}` }, (payload) => {
+        const next = asGame(payload.new)
+        if (next) applyRow(next)
+        else {
+          void fetchGame(code)
+            .then((row) => applyRow(row))
+            .catch(() => undefined)
+        }
+      })
+      .on('presence', { event: 'sync' }, () => {
+        const state = channel.presenceState()
+        const next: Record<string, true> = {}
+        for (const key of Object.keys(state)) next[key] = true
+        setPresent(next)
+      })
+      .subscribe(async (status) => {
+        if (status !== 'SUBSCRIBED') return
+        await channel.track({ online: true })
+        const row = await fetchGame(code).catch(() => null)
+        if (!cancelled) applyRow(row)
+      })
+
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return
+      void fetchGame(code)
+        .then((row) => applyRow(row))
+        .catch(() => undefined)
+    }
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+      void supabase.removeChannel(channel)
+    }
+  }, [code, identity.name, identity.token])
+
+  useEffect(() => {
+    if (!game || game.status !== 'waiting') return
+    const id = window.setInterval(() => {
+      void fetchGame(code)
+        .then((row) => applyRow(row))
+        .catch(() => undefined)
+    }, 2000)
+    return () => window.clearInterval(id)
+  }, [code, game?.status])
+
+  useEffect(() => {
+    if (!game || game.status !== 'active' || !game.last_move_at) return
+    const id = window.setInterval(() => setNow(Date.now()), 200)
+    return () => window.clearInterval(id)
+  }, [game?.status, game?.last_move_at])
+
+  useEffect(() => {
+    const frame = boardRef.current
+    if (!frame) return
+    const block = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault()
+    }
+    frame.addEventListener('touchmove', block, { passive: false })
+    return () => frame.removeEventListener('touchmove', block)
+  }, [game?.code])
+
+  useEffect(() => {
+    if (!game) return
+    if (heardMoves.current === -1) {
+      heardMoves.current = game.moves.length
+      return
+    }
+    if (game.moves.length <= heardMoves.current) return
+    const latest = game.moves[game.moves.length - 1]
+    heardMoves.current = game.moves.length
+    if (latest.by === seat) return
+    try {
+      const chess = new Chess(game.fen)
+      playSound(
+        soundFor(chess, {
+          capture: latest.san.includes('x'),
+          castle: latest.san.startsWith('O'),
+          promotion: latest.san.includes('='),
+        }),
+        muted,
+      )
+    } catch {
+      playSound('move', muted)
+    }
+  }, [game, muted, seat])
+
+  useEffect(() => {
+    if (!game || seat === 'spectator' || game.status !== 'active' || flagSent.current || !game.last_move_at) return
+    const clocks = remainingMs(game, now)
+    const left = game.turn === 'w' ? clocks.white : clocks.black
+    if (left == null || left > 0) return
+    flagSent.current = true
+    void flagGame(game, game.turn)
+      .then((next) => {
+        if (next) applyRow(next)
+        else flagSent.current = false
+      })
+      .catch(() => {
+        flagSent.current = false
+      })
+  }, [game, now, seat])
+
+  const clocks = game ? remainingMs(game, now) : { white: null, black: null }
+  const sans = game?.moves.map((move) => move.san) ?? []
+  const livePly = sans.length
+  const viewing = viewPly !== null && viewPly < livePly
+  const shownPly = viewing ? viewPly : livePly
+  const view = game ? replayTo(START_FEN, sans, shownPly) : null
+  const orientation = seat === 'b' ? 'black' : 'white'
+  const myTurn = Boolean(game && seat !== 'spectator' && game.status === 'active' && game.turn === seat && !viewing && !sending)
+  const destinations = selected && game && myTurn ? legalTargets(new Chess(view?.fen ?? game.fen), selected) : []
+  const opening = detectOpening(sans.slice(0, shownPly))
+
+  const squareStyles = useMemo(() => {
+    const styles: Record<string, CSSProperties> = {}
+    if (!view) return styles
+    if (view.lastMove) {
+      styles[view.lastMove.from] = { backgroundColor: 'rgba(212, 168, 74, 0.42)' }
+      styles[view.lastMove.to] = { backgroundColor: 'rgba(212, 168, 74, 0.55)' }
+    }
+    if (selected && myTurn) styles[selected] = { ...styles[selected], boxShadow: 'inset 0 0 0 3px #f3d48a' }
+    if (myTurn) {
+      for (const square of destinations) {
+        styles[square] = {
+          ...styles[square],
+          backgroundImage: view.occupied[square]
+            ? 'radial-gradient(circle, transparent 58%, rgba(28, 24, 18, 0.38) 60%)'
+            : 'radial-gradient(circle, rgba(28, 24, 18, 0.32) 18%, transparent 20%)',
+        }
+      }
+    }
+    if (view.kingSquare && view.inCheck) {
+      styles[view.kingSquare] = { ...styles[view.kingSquare], backgroundColor: 'rgba(196, 64, 54, 0.72)' }
+    }
+    return styles
+  }, [destinations, myTurn, selected, view])
+
+  const run = async (action: () => Promise<ChessGameRow | null>) => {
+    const current = gameRef.current
+    if (!current) return
+    setSending(true)
+    setError('')
+    try {
+      const next = await action()
+      if (next) applyRow(next)
+      else {
+        const fresh = await fetchGame(current.code)
+        applyRow(fresh)
+        setError('The board changed. Have another look.')
+      }
+    } catch (cause) {
+      const fresh = await fetchGame(current.code).catch(() => null)
+      applyRow(fresh)
+      setError(cause instanceof Error ? cause.message : 'Could not update the game')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const move = (from: Square, to: Square, promotion?: PromotionPiece) => {
+    const current = gameRef.current
+    if (!current || !myTurn) return false
+    const chess = new Chess(current.fen)
+    if (!promotion && isPromotionMove(chess, from, to)) {
+      if (!chess.moves({ square: from, verbose: true }).some((item) => item.to === to)) return false
+      setPending({ from, to })
+      return false
+    }
+    let played
+    try {
+      played = chess.move({ from, to, promotion })
+    } catch {
+      return false
+    }
+    playSound(
+      soundFor(chess, {
+        capture: Boolean(played.captured),
+        castle: played.isKingsideCastle() || played.isQueensideCastle(),
+        promotion: played.isPromotion(),
+      }),
+      muted,
+    )
+    setSelected(null)
+    setViewPly(null)
+    void run(() => submitMove(current, identity.token, from, to, promotion))
+    return true
+  }
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl(code))
+      setCopied('Link copied')
+    } catch {
+      setCopied(inviteUrl(code))
+    }
+  }
+
+  const share = async () => {
+    const url = inviteUrl(code)
+    unlockAudio()
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Knightline', text: `Join my chess game ${code}`, url })
+        return
+      } catch {
+        return
+      }
+    }
+    await copyLink()
+  }
+
+  const jump = (ply: number) => {
+    if (!game) return
+    setViewPly(ply >= game.moves.length ? null : Math.max(0, ply))
+  }
+
+  const reviewKey = reviewOpen && game?.status === 'finished' ? `${game.id}:${game.moves.length}` : ''
+
+  useEffect(() => {
+    const current = gameRef.current
+    if (!reviewKey || !current) return
+    const engine = new StockfishEngine()
+    let cancelled = false
+    const moves = current.moves.map((move) => move.san)
+    const analyze = async () => {
+      setReview(null)
+      setReviewProgress(0)
+      await engine.ready()
+      const replay = new Chess(START_FEN)
+      const fens = [replay.fen()]
+      const played: Array<{ uci: string; san: string; color: Color }> = []
+      for (const san of moves) {
+        const item = replay.move(san)
+        played.push({ uci: `${item.from}${item.to}${item.promotion ?? ''}`, san: item.san, color: item.color })
+        fens.push(replay.fen())
+      }
+      const searches: SearchResult[] = []
+      for (let index = 0; index < fens.length; index += 1) {
+        if (cancelled) return
+        const position = new Chess(fens[index])
+        const terminal = terminalScore(position)
+        const result = terminal ? { uci: null, score: terminal } : await engine.bestMove(fens[index], 10, 160)
+        if (cancelled || !result) return
+        searches.push(result)
+        setReviewProgress((index + 1) / fens.length)
+      }
+      const reviewed = played.map((item, index) => {
+        const before = searches[index].score
+        const after = searches[index + 1].score
+        const graded = classifyMove({
+          color: item.color,
+          playedUci: item.uci,
+          bestUci: searches[index].uci ?? before.best ?? null,
+          before,
+          after,
+          inBook: isBookLine(moves.slice(0, index + 1)),
+        })
+        return {
+          ply: index + 1,
+          san: item.san,
+          color: item.color,
+          label: graded.label,
+          cpl: graded.cpl,
+          accuracy: graded.accuracy,
+          evalWhite: scoreToCp(after),
+          bestUci: searches[index].uci ?? before.best ?? null,
+        }
+      })
+      if (!cancelled) {
+        setReview(summarize(reviewed))
+        setReviewProgress(null)
+      }
+    }
+    void analyze().catch((cause: unknown) => {
+      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Review failed')
+    })
+    return () => {
+      cancelled = true
+      engine.terminate()
+    }
+  }, [reviewKey])
+
+  if (error && !game) {
+    return (
+      <section className="home-card online-message">
+        <h2>Online game</h2>
+        <p>{error}</p>
+        <button type="button" className="primary-button" onClick={onHome}>
+          Home
+        </button>
+      </section>
+    )
+  }
+
+  if (!game || !view) {
+    return (
+      <section className="home-card online-message">
+        <h2>Joining {code}</h2>
+        <p>Connecting to the room…</p>
+      </section>
+    )
+  }
+
+  const topColor: Color = orientation === 'white' ? 'b' : 'w'
+  const bottomColor: Color = orientation === 'white' ? 'w' : 'b'
+  const nameFor = (color: Color) => (color === 'w' ? game.white_name : game.black_name)
+  const bar = (color: Color) => {
+    const mine = seat === color
+    const captures = color === 'w' ? view.captures.byWhite : view.captures.byBlack
+    const advantage = color === 'w' ? Math.max(0, view.material) : Math.max(0, -view.material)
+    const ms = color === 'w' ? clocks.white : clocks.black
+    const token = color === 'w' ? game.white_token : game.black_token
+    const presence: 'online' | 'offline' | null =
+      mine || !token ? null : present[token] ? 'online' : 'offline'
+    return {
+      name: nameFor(color),
+      presence,
+      pieces: captures,
+      advantage,
+      clockMs: ms == null ? null : Math.max(0, ms),
+      low: ms != null && ms < 20_000 && game.status === 'active',
+    }
+  }
+  const top = bar(topColor)
+  const bottom = bar(bottomColor)
+  const finished = game.status === 'finished'
+  const waiting = game.status === 'waiting'
+  const turnLabel = finished
+    ? resultCopy(game)
+    : waiting
+      ? `You are ${seat === 'w' ? 'White' : seat === 'b' ? 'Black' : 'watching'} · waiting`
+      : viewing
+        ? `Viewing move ${shownPly}`
+        : sending
+          ? 'Sending move…'
+          : myTurn
+            ? game.last_move_at || game.initial_ms == null
+              ? 'Your move'
+              : 'Your move · clock starts now'
+            : seat === 'spectator'
+              ? 'Watching live'
+              : game.last_move_at || game.initial_ms == null
+                ? 'Opponent’s move'
+                : 'Waiting for the first move'
+
+  const coach = review?.moves.find((item) => item.ply === shownPly && item.bestUci && (item.label === 'Mistake' || item.label === 'Blunder' || item.label === 'Inaccuracy'))
+  const arrows = coach?.bestUci
+    ? (() => {
+        const parsed = parseUciMove(coach.bestUci)
+        return parsed ? [{ startSquare: parsed.from, endSquare: parsed.to, color: '#5b8def' }] : []
+      })()
+    : []
+
+  return (
+    <main className="layout">
+      <section className="board-column">
+        <PlayerBar
+          name={top.name}
+          rating={null}
+          color={topColor}
+          avatar={{ fill: topColor === 'w' ? '#f4eadc' : '#3a342c', glyph: 'king' }}
+          pieces={top.pieces}
+          advantage={top.advantage}
+          clockMs={top.clockMs}
+          low={top.low}
+          presence={top.presence}
+        />
+        <div className="board-stage no-eval">
+          <p className={finished ? 'think-slot result-line' : 'think-slot'} role="status">
+            {turnLabel}
+          </p>
+          {game.draw_offer_by && game.status === 'active' ? (
+            <div className="draw-banner">
+              {game.draw_offer_by === seat ? (
+                <span>Draw offered. Waiting for a reply.</span>
+              ) : seat === 'spectator' ? (
+                <span>{nameFor(game.draw_offer_by)} offered a draw.</span>
+              ) : (
+                <>
+                  <span>Opponent offers a draw</span>
+                  <button type="button" className="primary-button" onClick={() => void run(() => answerDraw(game, identity.token, true))}>
+                    Accept
+                  </button>
+                  <button type="button" className="secondary-button" onClick={() => void run(() => answerDraw(game, identity.token, false))}>
+                    Decline
+                  </button>
+                </>
+              )}
+            </div>
+          ) : null}
+          {waiting ? (
+            <div className="waiting-card">
+              <p>Invite a friend</p>
+              <strong className="room-code">{game.code}</strong>
+              <div className="panel-actions">
+                <button type="button" className="secondary-button" onClick={() => void copyLink()}>
+                  Copy invite link
+                </button>
+                <button type="button" className="primary-button" onClick={() => void share()}>
+                  Share
+                </button>
+              </div>
+              {copied ? <p className="home-note">{copied}</p> : null}
+            </div>
+          ) : null}
+          <div className="board-frame" ref={boardRef} onPointerDown={() => unlockAudio()}>
+            <Chessboard
+              options={{
+                id: 'knightline-online',
+                position: view.fen,
+                boardOrientation: orientation,
+                allowDragging: myTurn,
+                allowDragOffBoard: false,
+                allowDrawingArrows: false,
+                dragActivationDistance: 10,
+                animationDurationInMs: 160,
+                squareStyles,
+                arrows,
+                darkSquareStyle: { backgroundColor: theme.dark },
+                lightSquareStyle: { backgroundColor: theme.light },
+                boardStyle: {
+                  width: '100%',
+                  height: '100%',
+                  borderRadius: '10px',
+                  overflow: 'hidden',
+                  touchAction: 'none',
+                },
+                canDragPiece: ({ square }) => {
+                  if (!myTurn || !square) return false
+                  const piece = new Chess(game.fen).get(square as Square)
+                  return Boolean(piece && piece.color === seat)
+                },
+                onSquareClick: ({ square }) => {
+                  if (!myTurn) return
+                  const target = square as Square
+                  if (selected && destinations.includes(target)) {
+                    move(selected, target)
+                    return
+                  }
+                  const piece = new Chess(game.fen).get(target)
+                  setSelected(piece && piece.color === seat ? target : null)
+                },
+                onPieceDrop: ({ sourceSquare, targetSquare }) => {
+                  if (!targetSquare) return false
+                  return move(sourceSquare as Square, targetSquare as Square)
+                },
+              }}
+            />
+          </div>
+        </div>
+        <PlayerBar
+          name={bottom.name}
+          rating={null}
+          color={bottomColor}
+          avatar={{ fill: bottomColor === 'w' ? '#f4eadc' : '#3a342c', glyph: 'king' }}
+          pieces={bottom.pieces}
+          advantage={bottom.advantage}
+          clockMs={bottom.clockMs}
+          low={bottom.low}
+          presence={bottom.presence}
+        />
+        <div className="controls">
+          <button type="button" className="secondary-button" onClick={onHome}>
+            Home
+          </button>
+          {waiting ? (
+            <button type="button" className="primary-button" onClick={() => void share()}>
+              Share
+            </button>
+          ) : null}
+          {game.status === 'active' && seat !== 'spectator' ? (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => void run(() => offerDraw(game, identity.token))}
+              disabled={Boolean(game.draw_offer_by) || sending}
+            >
+              Draw
+            </button>
+          ) : null}
+          {game.status === 'active' && seat !== 'spectator' ? (
+            <button type="button" className="danger-button" onClick={() => setConfirmResign(true)} disabled={sending}>
+              Resign
+            </button>
+          ) : null}
+          {finished ? (
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => {
+                if (game.rematch_code) {
+                  onOpenCode(game.rematch_code)
+                  return
+                }
+                void run(async () => {
+                  const next = await createRematch(game, identity.token, identity.name)
+                  if (next) onOpenCode(next.code)
+                  return game
+                })
+              }}
+              disabled={seat === 'spectator' && !game.rematch_code}
+            >
+              {game.rematch_code ? 'Join rematch' : 'Rematch'}
+            </button>
+          ) : null}
+          {finished ? (
+            <button type="button" className="secondary-button" onClick={() => setReviewOpen(true)} disabled={sans.length === 0}>
+              Review
+            </button>
+          ) : null}
+        </div>
+        {error ? <p className="form-error">{error}</p> : null}
+      </section>
+      <aside className="move-panel">
+        <div className="scrub-bar">
+          <button type="button" className="secondary-button" onClick={() => jump(shownPly - 1)} disabled={shownPly === 0}>
+            Prev
+          </button>
+          <button type="button" className="secondary-button" onClick={() => jump(shownPly + 1)} disabled={!viewing}>
+            Next
+          </button>
+          <button type="button" className="secondary-button" onClick={() => setViewPly(null)} disabled={!viewing}>
+            Live
+          </button>
+        </div>
+        <p className="opening-name">{opening ?? (waiting ? game.time_control_label : 'Starting position')}</p>
+        <MoveHistory moves={sans} labels={review ? review.moves.map((item) => item.label) : sans.map(() => null)} activePly={shownPly} onSelect={jump} />
+        {seat === 'spectator' ? <p className="home-note">You are watching this game.</p> : null}
+      </aside>
+      {pending && seat !== 'spectator' ? (
+        <PromotionDialog
+          color={seat}
+          onCancel={() => setPending(null)}
+          onSelect={(piece) => {
+            move(pending.from, pending.to, piece)
+            setPending(null)
+          }}
+        />
+      ) : null}
+      {confirmResign ? (
+        <div className="modal-backdrop" role="presentation" onClick={() => setConfirmResign(false)}>
+          <div className="promotion-dialog" role="dialog" aria-modal="true" aria-labelledby="resign-title" onClick={(event) => event.stopPropagation()}>
+            <h2 id="resign-title">Resign this game?</h2>
+            <p className="home-note">Your opponent will win.</p>
+            <div className="dialog-actions">
+              <button type="button" className="secondary-button" onClick={() => setConfirmResign(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="danger-button"
+                onClick={() => {
+                  setConfirmResign(false)
+                  playSound('end', muted)
+                  void run(() => resignGame(game, identity.token))
+                }}
+              >
+                Resign
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {reviewOpen ? (
+        <ReviewPanel
+          progress={reviewProgress}
+          review={review}
+          activePly={shownPly}
+          onJump={jump}
+          onClose={() => {
+            setReviewOpen(false)
+            setReviewProgress(null)
+          }}
+        />
+      ) : null}
+    </main>
+  )
+}

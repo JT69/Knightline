@@ -14,6 +14,7 @@ type PlayerBarProps = {
   advantage: number
   clockMs: number | null
   low: boolean
+  presence?: 'online' | 'offline' | null
 }
 
 export function PlayerBar({
@@ -25,12 +26,22 @@ export function PlayerBar({
   advantage,
   clockMs,
   low,
+  presence = null,
 }: PlayerBarProps) {
   return (
     <div className="player-bar">
       <BotAvatar color={avatar.fill} glyph={avatar.glyph} label={name} />
       <div className="player-id">
-        <strong>{name}</strong>
+        <strong>
+          {name}
+          {presence ? (
+            <i
+              className={presence === 'online' ? 'presence-dot is-online' : 'presence-dot'}
+              data-presence={presence}
+              aria-label={presence === 'online' ? 'Online' : 'Offline'}
+            />
+          ) : null}
+        </strong>
         <span>
           {color === 'w' ? 'White' : 'Black'}
           {rating !== null ? <em className="rating-badge">{rating}</em> : null}

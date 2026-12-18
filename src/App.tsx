@@ -11,6 +11,8 @@ import { MoveHistory } from './components/MoveHistory'
 import { PlayerBar } from './components/PlayerBar'
 import { PromotionDialog } from './components/PromotionDialog'
 import { HomeScreen, type LiveAdjustments, type MatchSetup } from './components/HomeScreen'
+import { OnlineGame } from './components/OnlineGame'
+import { OnlineLobby } from './components/OnlineLobby'
 import { ReviewPanel } from './components/ReviewPanel'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
 import {
@@ -34,6 +36,7 @@ import {
   type ReviewedMove,
   type ReviewSummary,
 } from './lib/review'
+import { gameCodeFromLocation, saveOnlineCode, setGameUrl } from './lib/identity'
 import { playSound, unlockAudio, type SoundKind } from './lib/sounds'
 import { takeSnapshot } from './lib/snapshot'
 import { loadSavedGame, saveGame } from './lib/storage'
@@ -257,6 +260,8 @@ export default function App() {
   const [score, setScore] = useState<EngineScore>(EMPTY_SCORE)
   const [importOpen, setImportOpen] = useState(false)
   const [atHome, setAtHome] = useState(false)
+  const [lobbyTab, setLobbyTab] = useState<'ai' | 'online'>(() => (gameCodeFromLocation() ? 'online' : 'ai'))
+  const [onlineCode, setOnlineCode] = useState<string | null>(() => gameCodeFromLocation())
   const [liveDraft, setLiveDraft] = useState<LiveAdjustments>(() => liveFrom(restored.settings))
   const [matchDraft, setMatchDraft] = useState<MatchSetup>(() => matchFrom(restored.settings))
   const [viewPly, setViewPly] = useState<number | null>(null)
@@ -390,7 +395,7 @@ export default function App() {
     }
     frame.addEventListener('touchmove', blockScroll, { passive: false })
     return () => frame.removeEventListener('touchmove', blockScroll)
-  }, [atHome])
+  }, [atHome, onlineCode])
 
   useEffect(() => {
     let cancelled = false
@@ -417,7 +422,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!clock.running || over || atHome) return
+    if (!clock.running || over || atHome || onlineCode) return
     const id = window.setInterval(() => {
       if (overRef.current) return
       const result = tickClock(clockRef.current, performance.now())
@@ -433,10 +438,10 @@ export default function App() {
       playSound('end', settingsRef.current.muted)
     }, 100)
     return () => window.clearInterval(id)
-  }, [atHome, clock.running, over])
+  }, [atHome, clock.running, onlineCode, over])
 
   useEffect(() => {
-    if (!engineReady || !engineRef.current || reviewOpen || hinting || atHome) return
+    if (!engineReady || !engineRef.current || reviewOpen || hinting || atHome || onlineCode) return
     const engine = engineRef.current
     const token = ++thinkingToken.current
     const fen = snapshot.fen
@@ -560,6 +565,7 @@ export default function App() {
     }
   }, [
     atHome,
+    onlineCode,
     engineReady,
     hinting,
     playerColor,
@@ -865,6 +871,58 @@ export default function App() {
     setResumeTick((value) => value + 1)
   }
 
+  const pauseAiClock = () => {
+    if (!overRef.current) rememberClock(pauseClock(clockRef.current, performance.now()))
+  }
+
+  const enterOnline = (code: string) => {
+    haltEngine()
+    setThinking(false)
+    setHinting(false)
+    setReviewOpen(false)
+    pauseAiClock()
+    saveOnlineCode(code)
+    setGameUrl(code)
+    setOnlineCode(code)
+    setLobbyTab('online')
+    setAtHome(false)
+  }
+
+  const leaveOnline = () => {
+    const current = settingsRef.current
+    setLiveDraft(liveFrom(current))
+    setMatchDraft(matchFrom(current))
+    setGameUrl(null)
+    setOnlineCode(null)
+    setLobbyTab('online')
+    setAtHome(true)
+  }
+
+  useEffect(() => {
+    if (onlineCode) pauseAiClock()
+    const onPop = () => {
+      const code = gameCodeFromLocation()
+      if (code) {
+        pauseAiClock()
+        setOnlineCode(code)
+        setLobbyTab('online')
+        setAtHome(false)
+        return
+      }
+      setOnlineCode((current) => {
+        if (current) {
+          setLobbyTab('online')
+          setAtHome(true)
+        }
+        return null
+      })
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // Pause a restored AI clock when a shared link opens an online room.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const goHome = () => {
     const current = settingsRef.current
     setLiveDraft(liveFrom(current))
@@ -1043,17 +1101,20 @@ export default function App() {
   const historyLabels = snapshot.moves.map((_, index) => labels[index] ?? review?.moves[index]?.label ?? null)
 
   return (
-    <div className={showEval ? 'app-shell has-eval' : 'app-shell'} data-theme={settings.theme}>
+    <div
+      className={`${showEval && !onlineCode ? 'app-shell has-eval' : 'app-shell'}${onlineCode && !atHome ? ' is-online' : ''}`}
+      data-theme={settings.theme}
+    >
       <header className="topbar">
         <div className="brand">
-          {atHome ? null : (
+          {atHome || onlineCode ? null : (
             <button type="button" className="home-button" onClick={goHome}>
               <HomeIcon />
               Home
             </button>
           )}
           <div>
-            <p className="eyebrow">Single-player chess</p>
+            <p className="eyebrow">{onlineCode && !atHome ? 'Online chess' : 'Single-player chess'}</p>
             <h1>Knightline</h1>
           </div>
         </div>
@@ -1077,40 +1138,79 @@ export default function App() {
             data-ready={engineReady && !engineError}
             data-error={engineError ? 'true' : 'false'}
           >
-            {engineError
-              ? engineError
-              : engineReady
-                ? thinking
-                  ? 'AI thinking...'
-                  : 'Stockfish ready'
-                : 'Loading engine...'}
+            {onlineCode && !atHome
+              ? 'Online'
+              : engineError
+                ? engineError
+                : engineReady
+                  ? thinking
+                    ? 'AI thinking...'
+                    : 'Stockfish ready'
+                  : 'Loading engine...'}
           </div>
         </div>
       </header>
 
       {atHome ? (
-        <HomeScreen
-          inProgress={!over}
-          opponentName={bot.name}
-          opponentElo={settings.elo}
-          opponentFill={bot.color}
-          opponentGlyph={bot.glyph}
-          moveCount={snapshot.moves.length}
-          clockLabel={
-            clock.limited
-              ? `Paused · White ${formatClock(clock.whiteMs)} · Black ${formatClock(clock.blackMs)}`
-              : 'Paused · no clock'
-          }
-          live={liveDraft}
-          match={matchDraft}
-          onLiveChange={setLiveDraft}
-          onMatchChange={setMatchDraft}
-          onResume={resumeGame}
-          onStart={startNewGame}
+        <div className="home-wrap">
+          <div className="tab-row lobby-tabs" role="tablist" aria-label="Play mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={lobbyTab === 'ai'}
+              className={lobbyTab === 'ai' ? 'tab is-active' : 'tab'}
+              onClick={() => setLobbyTab('ai')}
+            >
+              Play vs AI
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={lobbyTab === 'online'}
+              className={lobbyTab === 'online' ? 'tab is-active' : 'tab'}
+              onClick={() => setLobbyTab('online')}
+            >
+              Play Online
+            </button>
+          </div>
+          {lobbyTab === 'ai' ? (
+            <HomeScreen
+              inProgress={!over}
+              opponentName={bot.name}
+              opponentElo={settings.elo}
+              opponentFill={bot.color}
+              opponentGlyph={bot.glyph}
+              moveCount={snapshot.moves.length}
+              clockLabel={
+                clock.limited
+                  ? `Paused · White ${formatClock(clock.whiteMs)} · Black ${formatClock(clock.blackMs)}`
+                  : 'Paused · no clock'
+              }
+              live={liveDraft}
+              match={matchDraft}
+              onLiveChange={setLiveDraft}
+              onMatchChange={setMatchDraft}
+              onResume={resumeGame}
+              onStart={startNewGame}
+            />
+          ) : (
+            <OnlineLobby onEnter={enterOnline} />
+          )}
+        </div>
+      ) : null}
+
+      {onlineCode && !atHome ? (
+        <OnlineGame
+          key={onlineCode}
+          code={onlineCode}
+          theme={theme}
+          muted={settings.muted}
+          onHome={leaveOnline}
+          onOpenCode={enterOnline}
         />
       ) : null}
 
-      {atHome ? null : (
+      {atHome || onlineCode ? null : (
       <main className="layout">
         <section className="board-column">
           <PlayerBar
@@ -1292,7 +1392,7 @@ export default function App() {
         />
       ) : null}
 
-      {reviewOpen && !atHome ? (
+      {reviewOpen && !atHome && !onlineCode ? (
         <ReviewPanel
           progress={reviewProgress}
           review={review}
