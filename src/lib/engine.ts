@@ -22,11 +22,24 @@ function parseInfo(line: string, fen: string): EngineScore | null {
   const stm = sideToMoveFromFen(fen)
   const sign = stm === 'w' ? 1 : -1
 
+  const pv = line.match(/\bpv\s+(\S+)/)
   return {
     depth: depthMatch ? Number(depthMatch[1]) : null,
     mate: mateMatch ? sign * Number(mateMatch[1]) : null,
     cp: cpMatch ? sign * Number(cpMatch[1]) : null,
+    best: pv?.[1],
   }
+}
+
+export type SearchResult = {
+  uci: string | null
+  score: EngineScore
+}
+
+function uciFrom(line: string): string | null {
+  const uci = line.split(/\s+/)[1]
+  if (!uci || uci === '(none)') return null
+  return uci
 }
 
 export class StockfishEngine {
@@ -96,7 +109,8 @@ export class StockfishEngine {
     fen: string,
     elo: number,
     onInfo?: InfoHandler,
-  ): Promise<string | null> {
+    budget?: { depth: number; movetime: number },
+  ): Promise<SearchResult | null> {
     const id = ++this.jobId
     await this.readyPromise
     await this.haltSearch()
@@ -110,27 +124,38 @@ export class StockfishEngine {
     if (limits.limitStrength) {
       this.send(`setoption name UCI_Elo value ${limits.elo}`)
     }
-    this.send(`position fen ${fen}`)
-
-    const best = await this.runSearch(
-      `go depth ${limits.depth} movetime ${limits.movetime}`,
+    const depth = budget?.depth ?? limits.depth
+    const movetime = budget?.movetime ?? limits.movetime
+    const result = await this.runSearch(
+      `go depth ${depth} movetime ${movetime}`,
       fen,
       onInfo,
     )
     if (id !== this.jobId) return null
-    return best
+    return result
   }
 
   async analyze(fen: string, onInfo?: InfoHandler): Promise<void> {
+    await this.bestMove(fen, 16, 0, onInfo)
+  }
+
+  async bestMove(
+    fen: string,
+    depth: number,
+    movetime: number,
+    onInfo?: InfoHandler,
+  ): Promise<SearchResult | null> {
     const id = ++this.jobId
     await this.readyPromise
     await this.haltSearch()
-    if (id !== this.jobId) return
+    if (id !== this.jobId) return null
 
     this.send('setoption name Skill Level value 20')
     this.send('setoption name UCI_LimitStrength value false')
-    this.send(`position fen ${fen}`)
-    await this.runSearch('go depth 18', fen, onInfo)
+    const limit = movetime > 0 ? ` movetime ${movetime}` : ''
+    const result = await this.runSearch(`go depth ${depth}${limit}`, fen, onInfo)
+    if (id !== this.jobId) return null
+    return result
   }
 
   private send(command: string): void {
@@ -182,11 +207,14 @@ export class StockfishEngine {
     command: string,
     fen: string,
     onInfo?: InfoHandler,
-  ): Promise<string> {
+  ): Promise<SearchResult> {
     this.searching = true
+    let score: EngineScore = { cp: null, mate: null, depth: null }
     const infoListener = (line: string) => {
       const parsed = parseInfo(line, fen)
-      if (parsed) onInfo?.(parsed)
+      if (!parsed) return
+      score = { ...score, ...parsed, best: parsed.best ?? score.best }
+      onInfo?.(score)
     }
     this.listeners.add(infoListener)
 
@@ -194,10 +222,13 @@ export class StockfishEngine {
       this.searchWaiters.push(resolve)
     })
 
+    this.send(`position fen ${fen}`)
     this.send(command)
 
-    return bestPromise.finally(() => {
-      this.listeners.delete(infoListener)
-    })
+    return bestPromise
+      .then((line) => ({ uci: uciFrom(line), score }))
+      .finally(() => {
+        this.listeners.delete(infoListener)
+      })
   }
 }

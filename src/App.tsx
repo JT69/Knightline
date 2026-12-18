@@ -1,32 +1,77 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Chess, type Color, type Square } from 'chess.js'
+import { Chess, type Color, type Move, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
-import { CapturedPieces } from './components/CapturedPieces'
+import { botById } from './data/bots'
+import { detectOpening, isBookLine } from './data/openings'
+import { themeById } from './data/themes'
+import { timeControlById } from './data/timeControls'
 import { EvalBar } from './components/EvalBar'
 import { ImportExportModal } from './components/ImportExportModal'
 import { MoveHistory } from './components/MoveHistory'
+import { PlayerBar } from './components/PlayerBar'
 import { PromotionDialog } from './components/PromotionDialog'
-import { isPromotionMove, legalTargets, parseUciMove } from './lib/chessUtils'
+import { ReviewPanel } from './components/ReviewPanel'
+import { SetupSheet, type SetupDraft } from './components/SetupSheet'
+import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
 import {
-  DEFAULT_ELO,
-  MAX_ELO,
-  MIN_ELO,
-  clampElo,
-  difficultyLabel,
-} from './lib/difficulty'
+  clockAfterMove,
+  createClock,
+  stopClock,
+  tickClock,
+  type Clock,
+} from './lib/clock'
+import { botBudget, DEFAULT_ELO } from './lib/difficulty'
 import { StockfishEngine } from './lib/engine'
+import { replayTo } from './lib/replay'
+import {
+  classifyMove,
+  scoreToCp,
+  summarize,
+  terminalScore,
+  type ReviewedMove,
+  type ReviewSummary,
+} from './lib/review'
+import { playSound, unlockAudio, type SoundKind } from './lib/sounds'
 import { takeSnapshot } from './lib/snapshot'
 import { loadSavedGame, saveGame } from './lib/storage'
 import {
   START_FEN,
   type BoardOrientation,
   type EngineScore,
+  type GameSettings,
+  type MoveQuality,
   type PendingPromotion,
   type PlayerSide,
   type PromotionPiece,
+  type TimeoutResult,
 } from './types'
 
 const EMPTY_SCORE: EngineScore = { cp: 0, mate: null, depth: null }
+
+const DEFAULT_SETTINGS: GameSettings = {
+  elo: DEFAULT_ELO,
+  botId: 'morgan',
+  playerSide: 'white',
+  orientation: 'white',
+  mode: 'friendly',
+  timeControl: 'unlimited',
+  theme: 'walnut',
+  muted: false,
+}
+
+type BoardArrow = { startSquare: string; endSquare: string; color: string }
+
+type PendingGrade = {
+  index: number
+  beforeFen: string
+  before: EngineScore
+  best: string | null
+  uci: string
+  color: Color
+  history: string[]
+}
+
+type ClockSnap = { whiteMs: number; blackMs: number }
 
 function pickColor(side: PlayerSide): Color {
   if (side === 'black') return 'b'
@@ -38,17 +83,63 @@ function orientationFor(color: Color): BoardOrientation {
   return color === 'w' ? 'white' : 'black'
 }
 
-function restoreGame(): {
+function uciOf(move: Move): string {
+  return `${move.from}${move.to}${move.promotion ?? ''}`
+}
+
+function soundFor(move: Move, game: Chess): SoundKind {
+  if (game.isGameOver()) return 'end'
+  if (game.isCheck()) return 'check'
+  if (move.isPromotion()) return 'promotion'
+  if (move.isKingsideCastle() || move.isQueensideCastle()) return 'castle'
+  if (move.isCapture() || move.isEnPassant()) return 'capture'
+  return 'move'
+}
+
+function opponentCanMate(game: Chess, flagged: Color): boolean {
+  const opponent = opposite(flagged)
+  let minors = 0
+  for (const row of game.board()) {
+    for (const cell of row) {
+      if (!cell || cell.color !== opponent || cell.type === 'k') continue
+      if (cell.type === 'p' || cell.type === 'r' || cell.type === 'q') return true
+      minors += 1
+    }
+  }
+  return minors >= 2
+}
+
+function sanForUci(fen: string, uci: string | null): string | null {
+  if (!uci) return null
+  const parsed = parseUciMove(uci)
+  if (!parsed) return null
+  try {
+    const game = new Chess(fen)
+    return game.move({ from: parsed.from, to: parsed.to, promotion: parsed.promotion }).san
+  } catch {
+    return null
+  }
+}
+
+function restoreSession(): {
   game: Chess
   startFen: string
   playerColor: Color
   resigned: boolean
-  elo: number
-  playerSide: PlayerSide
-  orientation: BoardOrientation
+  timeout: TimeoutResult | null
+  settings: GameSettings
+  clock: Clock
 } {
   const saved = loadSavedGame()
   const game = new Chess()
+  const settings = saved?.settings ?? DEFAULT_SETTINGS
+  const control = timeControlById(settings.timeControl)
+
+  const freshClock = (active: Color | null, over: boolean) => {
+    const clock = createClock(control, over ? null : active)
+    if (over) return { ...clock, running: false, active: null }
+    return clock
+  }
 
   if (!saved) {
     return {
@@ -56,25 +147,35 @@ function restoreGame(): {
       startFen: START_FEN,
       playerColor: 'w',
       resigned: false,
-      elo: DEFAULT_ELO,
-      playerSide: 'white',
-      orientation: 'white',
+      timeout: null,
+      settings: DEFAULT_SETTINGS,
+      clock: freshClock('w', false),
     }
   }
 
   try {
     game.load(saved.startFen)
-    for (const san of saved.moves) {
-      game.move(san)
+    for (const san of saved.moves) game.move(san)
+    const over = saved.resigned || Boolean(saved.timeout) || game.isGameOver()
+    let clock = freshClock(game.turn(), over)
+    if (saved.clock && control.id !== 'unlimited') {
+      clock = {
+        ...clock,
+        whiteMs: Math.max(0, saved.clock.whiteMs),
+        blackMs: Math.max(0, saved.clock.blackMs),
+        active: over ? null : game.turn(),
+        running: !over,
+        lastTick: performance.now(),
+      }
     }
     return {
       game,
       startFen: saved.startFen,
       playerColor: saved.playerColor,
       resigned: saved.resigned,
-      elo: saved.settings.elo,
-      playerSide: saved.settings.playerSide,
-      orientation: saved.settings.orientation,
+      timeout: saved.timeout ?? null,
+      settings,
+      clock,
     }
   } catch {
     game.reset()
@@ -83,58 +184,149 @@ function restoreGame(): {
       startFen: START_FEN,
       playerColor: saved.playerColor,
       resigned: false,
-      elo: saved.settings.elo,
-      playerSide: saved.settings.playerSide,
-      orientation: saved.settings.orientation,
+      timeout: null,
+      settings,
+      clock: freshClock(saved.playerColor, false),
     }
   }
 }
 
 export default function App() {
-  const restored = useMemo(() => restoreGame(), [])
+  const restored = useMemo(() => restoreSession(), [])
   const gameRef = useRef(restored.game)
   const startFenRef = useRef(restored.startFen)
   const engineRef = useRef<StockfishEngine | null>(null)
   const thinkingToken = useRef(0)
+  const analysisRef = useRef<EngineScore>(EMPTY_SCORE)
+  const pendingGradeRef = useRef<PendingGrade | null>(null)
+  const clockRef = useRef(restored.clock)
+  const clockStackRef = useRef<ClockSnap[]>([])
+  const settingsRef = useRef(restored.settings)
+  const playerColorRef = useRef(restored.playerColor)
+  const resignedRef = useRef(restored.resigned)
+  const timeoutRef = useRef(restored.timeout)
+  const overRef = useRef(false)
 
   const [snapshot, setSnapshot] = useState(() =>
     takeSnapshot(restored.game, restored.resigned, restored.playerColor),
   )
   const [playerColor, setPlayerColor] = useState<Color>(restored.playerColor)
-  const [playerSide, setPlayerSide] = useState<PlayerSide>(restored.playerSide)
-  const [orientation, setOrientation] = useState<BoardOrientation>(restored.orientation)
-  const [elo, setElo] = useState(restored.elo)
+  const [settings, setSettings] = useState<GameSettings>(restored.settings)
   const [resigned, setResigned] = useState(restored.resigned)
+  const [timeoutResult, setTimeoutResult] = useState<TimeoutResult | null>(restored.timeout)
+  const [clock, setClock] = useState<Clock>(restored.clock)
   const [selected, setSelected] = useState<Square | null>(null)
   const [destinations, setDestinations] = useState<Square[]>([])
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null)
   const [engineReady, setEngineReady] = useState(false)
   const [engineError, setEngineError] = useState<string | null>(null)
   const [thinking, setThinking] = useState(false)
+  const [hinting, setHinting] = useState(false)
   const [score, setScore] = useState<EngineScore>(EMPTY_SCORE)
   const [importOpen, setImportOpen] = useState(false)
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [draft, setDraft] = useState<SetupDraft>(() => ({
+    botId: restored.settings.botId,
+    elo: restored.settings.elo,
+    mode: restored.settings.mode,
+    timeControl: restored.settings.timeControl,
+    theme: restored.settings.theme,
+    side: restored.settings.playerSide,
+    muted: restored.settings.muted,
+  }))
+  const [viewPly, setViewPly] = useState<number | null>(null)
+  const [labels, setLabels] = useState<Array<MoveQuality | null>>([])
+  const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [reviewProgress, setReviewProgress] = useState<number | null>(null)
+  const [review, setReview] = useState<ReviewSummary | null>(null)
+  const [resumeTick, setResumeTick] = useState(0)
   const boardFrameRef = useRef<HTMLDivElement | null>(null)
 
-  const playerTurn =
-    !snapshot.status.over && snapshot.turn === playerColor && !thinking
-  const turnLabel = thinking
-    ? 'AI thinking...'
-    : snapshot.status.over
-      ? `${snapshot.status.headline} — ${snapshot.status.detail}`
-      : snapshot.inCheck
-        ? 'Check — your move'
-        : snapshot.turn === playerColor
-          ? 'Your move'
-          : 'Waiting'
+  settingsRef.current = settings
+  playerColorRef.current = playerColor
+  resignedRef.current = resigned
+  timeoutRef.current = timeoutResult
+  clockRef.current = clock
 
-  const publish = useCallback(
-    (nextResigned = resigned, nextPlayer = playerColor) => {
-      setSnapshot(takeSnapshot(gameRef.current, nextResigned, nextPlayer))
-      setSelected(null)
-      setDestinations([])
-    },
-    [playerColor, resigned],
-  )
+  const over = snapshot.status.over || resigned || timeoutResult !== null
+  overRef.current = over
+
+  const livePly = snapshot.moves.length
+  const viewing = viewPly !== null && viewPly < livePly
+  const shownPly = viewing ? viewPly : livePly
+  const view = viewing ? replayTo(startFenRef.current, snapshot.moves, shownPly) : null
+  const boardFen = view?.fen ?? snapshot.fen
+  const boardLast = view ? view.lastMove : snapshot.lastMove
+  const boardCheck = view ? view.inCheck : snapshot.inCheck
+  const boardKing = view ? view.kingSquare : snapshot.kingSquare
+  const boardOccupied = view ? view.occupied : snapshot.occupied
+  const boardCaptures = view ? view.captures : snapshot.captures
+  const boardMaterial = view ? view.material : snapshot.material
+
+  const hintsAllowed = settings.mode !== 'challenge'
+  const takebacksAllowed = settings.mode !== 'challenge'
+  const showEval = settings.mode === 'assisted'
+  const live = !viewing
+  const playerTurn = !over && live && snapshot.turn === playerColor && !thinking && !hinting && !reviewOpen
+  const theme = themeById(settings.theme)
+  const bot = botById(settings.botId)
+  const opening = detectOpening(snapshot.moves.slice(0, shownPly))
+  const flagged = (move: ReviewedMove | undefined) =>
+    Boolean(
+      move?.bestUci &&
+        (move.label === 'Inaccuracy' || move.label === 'Mistake' || move.label === 'Blunder'),
+    )
+  const upcoming = review?.moves.find((move) => move.ply === shownPly + 1)
+  const played = review?.moves.find((move) => move.ply === shownPly)
+  const coach = flagged(upcoming) ? upcoming : flagged(played) ? played : null
+
+  const resultLine = (() => {
+    if (timeoutResult === 'draw') return 'Time — draw, opponent cannot mate'
+    if (timeoutResult) {
+      const winner = timeoutResult === 'w' ? 'Black' : 'White'
+      return `Time — ${winner} wins`
+    }
+    if (resigned || snapshot.status.over) {
+      return `${snapshot.status.headline} — ${snapshot.status.detail}`
+    }
+    return null
+  })()
+
+  const turnLabel = hinting
+    ? 'Finding a hint...'
+    : reviewOpen && reviewProgress !== null && !review
+      ? 'Reviewing the game...'
+      : thinking
+        ? 'AI thinking...'
+          : viewing
+          ? coach
+            ? `Viewing move ${shownPly} · Best ${sanForUci(replayTo(startFenRef.current, snapshot.moves, coach.ply - 1).fen, coach.bestUci) ?? 'move'}`
+            : `Viewing move ${shownPly}`
+          : resultLine
+            ? resultLine
+            : snapshot.inCheck
+              ? 'Check — your move'
+              : snapshot.turn === playerColor
+                ? 'Your move'
+                : 'Waiting'
+
+  const publish = useCallback(() => {
+    setSnapshot(takeSnapshot(gameRef.current, resignedRef.current, playerColorRef.current))
+    setSelected(null)
+    setDestinations([])
+    setHintArrow(null)
+  }, [])
+
+  const rememberClock = (next: Clock) => {
+    clockRef.current = next
+    setClock(next)
+  }
+
+  const haltEngine = () => {
+    thinkingToken.current += 1
+    void engineRef.current?.stop()
+  }
 
   useEffect(() => {
     saveGame({
@@ -142,9 +334,27 @@ export default function App() {
       moves: snapshot.moves,
       playerColor,
       resigned,
-      settings: { elo, playerSide, orientation },
+      timeout: timeoutResult,
+      settings,
+      clock: clock.limited
+        ? {
+            whiteMs: Math.round(clock.whiteMs),
+            blackMs: Math.round(clock.blackMs),
+            active: clock.active,
+          }
+        : undefined,
     })
-  }, [elo, orientation, playerColor, playerSide, resigned, snapshot.moves])
+  }, [
+    clock.active,
+    clock.limited,
+    Math.floor(clock.whiteMs / 1000),
+    Math.floor(clock.blackMs / 1000),
+    playerColor,
+    resigned,
+    settings,
+    snapshot.moves,
+    timeoutResult,
+  ])
 
   useEffect(() => {
     const frame = boardFrameRef.current
@@ -181,97 +391,326 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!engineReady || !engineRef.current) return
+    if (!clock.running || over) return
+    const id = window.setInterval(() => {
+      if (overRef.current) return
+      const result = tickClock(clockRef.current, performance.now())
+      rememberClock(result.clock)
+      if (!result.flagged) return
+      const loser = result.flagged
+      const drawn = !opponentCanMate(gameRef.current, loser)
+      timeoutRef.current = drawn ? 'draw' : loser
+      setTimeoutResult(drawn ? 'draw' : loser)
+      rememberClock(stopClock(result.clock, performance.now()))
+      haltEngine()
+      setThinking(false)
+      playSound('end', settingsRef.current.muted)
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [clock.running, over])
+
+  useEffect(() => {
+    if (!engineReady || !engineRef.current || reviewOpen || hinting) return
     const engine = engineRef.current
     const token = ++thinkingToken.current
     const fen = snapshot.fen
+    const mode = settings.mode
+    let cancelled = false
 
-    if (snapshot.status.over) {
-      setThinking(false)
-      void engine.analyze(fen, (next) => {
-        if (token === thinkingToken.current) setScore(next)
-      })
-      return
-    }
-
-    if (snapshot.turn !== playerColor) {
-      setThinking(true)
-      const started = Date.now()
-      void engine
-        .playMove(fen, elo, (next) => {
-          if (token === thinkingToken.current) setScore(next)
-        })
-        .then(async (best) => {
-          if (token !== thinkingToken.current || !best) return
-          const elapsed = Date.now() - started
-          if (elapsed < 500) {
-            await new Promise((resolve) => window.setTimeout(resolve, 500 - elapsed))
+    const run = async () => {
+      const pending = pendingGradeRef.current
+      if (pending && mode === 'assisted') {
+        pendingGradeRef.current = null
+        try {
+          let before = pending.before
+          if (before.cp === null && before.mate === null) {
+            const searched = await engine.bestMove(pending.beforeFen, 10, 140)
+            if (cancelled || token !== thinkingToken.current || !searched) return
+            before = searched.score
           }
+          const terminal = terminalScore(gameRef.current)
+          const after = terminal
+            ? { uci: null, score: terminal }
+            : await engine.bestMove(fen, 10, 160)
+          if (cancelled || token !== thinkingToken.current || !after) return
+          const graded = classifyMove({
+            color: pending.color,
+            playedUci: pending.uci,
+            bestUci: pending.best ?? before.best ?? null,
+            before,
+            after: after.score,
+            inBook: isBookLine(pending.history),
+          })
+          setLabels((current) => {
+            const next = current.slice()
+            next[pending.index] = graded.label
+            return next
+          })
+          setScore(after.score)
+          analysisRef.current = after.score
+        } catch (error: unknown) {
           if (token !== thinkingToken.current) return
-          const parsed = parseUciMove(best.split(' ')[1] ?? '')
+          setEngineError(error instanceof Error ? error.message : 'Move grading failed')
+        }
+      }
+
+      if (cancelled || token !== thinkingToken.current) return
+      if (overRef.current) {
+        setThinking(false)
+        return
+      }
+
+      if (gameRef.current.turn() !== playerColorRef.current) {
+        setThinking(true)
+        const remaining = clockRef.current.limited
+          ? gameRef.current.turn() === 'w'
+            ? clockRef.current.whiteMs
+            : clockRef.current.blackMs
+          : null
+        const budget = botBudget(settingsRef.current.elo, remaining)
+        try {
+          const played = await engine.playMove(fen, settingsRef.current.elo, undefined, budget)
+          if (cancelled || token !== thinkingToken.current || !played?.uci) {
+            if (token === thinkingToken.current) setThinking(false)
+            return
+          }
+          const parsed = parseUciMove(played.uci)
           if (!parsed) {
             setThinking(false)
             return
           }
-          try {
-            gameRef.current.move({
-              from: parsed.from,
-              to: parsed.to,
-              promotion: parsed.promotion,
-            })
-            publish()
-          } catch {
-            setEngineError('Engine returned an illegal move')
-          } finally {
-            if (token === thinkingToken.current) setThinking(false)
+          const mover = gameRef.current.turn()
+          clockStackRef.current.push({
+            whiteMs: clockRef.current.whiteMs,
+            blackMs: clockRef.current.blackMs,
+          })
+          const move = gameRef.current.move({
+            from: parsed.from,
+            to: parsed.to,
+            promotion: parsed.promotion,
+          })
+          const now = performance.now()
+          if (gameRef.current.isGameOver()) {
+            rememberClock(stopClock(clockRef.current, now))
+          } else {
+            rememberClock(clockAfterMove(clockRef.current, mover, gameRef.current.turn(), now))
           }
-        })
-        .catch((error: unknown) => {
+          playSound(soundFor(move, gameRef.current), settingsRef.current.muted)
+          setLabels((current) => [...current, null])
+          setViewPly(null)
+          publish()
+        } catch (error: unknown) {
           if (token !== thinkingToken.current) return
-          setThinking(false)
           setEngineError(error instanceof Error ? error.message : 'Engine move failed')
+        } finally {
+          if (token === thinkingToken.current) setThinking(false)
+        }
+        return
+      }
+
+      setThinking(false)
+      if (mode !== 'assisted') return
+      const terminal = terminalScore(gameRef.current)
+      if (terminal) {
+        setScore(terminal)
+        analysisRef.current = terminal
+        return
+      }
+      try {
+        await engine.analyze(fen, (next) => {
+          if (token !== thinkingToken.current) return
+          analysisRef.current = next
+          setScore(next)
         })
-      return
+      } catch (error: unknown) {
+        if (token !== thinkingToken.current) return
+        setEngineError(error instanceof Error ? error.message : 'Analysis failed')
+      }
     }
 
-    setThinking(false)
-    void engine.analyze(fen, (next) => {
-      if (token === thinkingToken.current) setScore(next)
+    void run()
+    return () => {
+      cancelled = true
+    }
+  }, [
+    engineReady,
+    hinting,
+    playerColor,
+    publish,
+    resumeTick,
+    reviewOpen,
+    settings.elo,
+    settings.mode,
+    snapshot.fen,
+    snapshot.turn,
+  ])
+
+  useEffect(() => {
+    if (!hinting || !engineReady || !engineRef.current) return
+    const engine = engineRef.current
+    const token = ++thinkingToken.current
+    const fen = gameRef.current.fen()
+    let cancelled = false
+    void engine
+      .bestMove(fen, 12, 400)
+      .then((result) => {
+        if (cancelled || token !== thinkingToken.current) return
+        const parsed = result?.uci ? parseUciMove(result.uci) : null
+        if (parsed) {
+          setHintArrow({ startSquare: parsed.from, endSquare: parsed.to, color: '#e0b33a' })
+        }
+        setHinting(false)
+        setResumeTick((value) => value + 1)
+      })
+      .catch((error: unknown) => {
+        if (cancelled || token !== thinkingToken.current) return
+        setHinting(false)
+        setResumeTick((value) => value + 1)
+        setEngineError(error instanceof Error ? error.message : 'Hint failed')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [engineReady, hinting])
+
+  useEffect(() => {
+    if (!reviewOpen || !engineReady || !engineRef.current) return
+    if (review && review.moves.length === snapshot.moves.length) {
+      setReviewProgress(null)
+      return
+    }
+    const engine = engineRef.current
+    const startFen = startFenRef.current
+    const moves = gameRef.current.history()
+    let cancelled = false
+
+    const run = async () => {
+      setReview(null)
+      setReviewProgress(0)
+      const replay = new Chess(startFen)
+      const fens = [replay.fen()]
+      const played: Array<{ uci: string; san: string; color: Color }> = []
+      for (const san of moves) {
+        const move = replay.move(san)
+        played.push({ uci: uciOf(move), san: move.san, color: move.color })
+        fens.push(replay.fen())
+      }
+
+      const searches: Array<{ uci: string | null; score: EngineScore }> = []
+      for (let index = 0; index < fens.length; index += 1) {
+        if (cancelled) return
+        const position = new Chess(fens[index])
+        const terminal = terminalScore(position)
+        const result = terminal
+          ? { uci: null, score: terminal }
+          : await engine.bestMove(fens[index], 10, 160)
+        if (cancelled || !result) return
+        searches.push(result)
+        setReviewProgress((index + 1) / fens.length)
+      }
+
+      const reviewed: ReviewedMove[] = played.map((move, index) => {
+        const before = searches[index].score
+        const after = searches[index + 1].score
+        const history = moves.slice(0, index + 1)
+        const graded = classifyMove({
+          color: move.color,
+          playedUci: move.uci,
+          bestUci: searches[index].uci ?? before.best ?? null,
+          before,
+          after,
+          inBook: isBookLine(history),
+        })
+        return {
+          ply: index + 1,
+          san: move.san,
+          color: move.color,
+          label: graded.label,
+          cpl: graded.cpl,
+          accuracy: graded.accuracy,
+          evalWhite: scoreToCp(after),
+          bestUci: searches[index].uci ?? before.best ?? null,
+        }
+      })
+      if (cancelled) return
+      setReview(summarize(reviewed))
+      setLabels(reviewed.map((move) => move.label))
+      setReviewProgress(null)
+      setResumeTick((value) => value + 1)
+    }
+
+    void run().catch((error: unknown) => {
+      if (cancelled) return
+      setReviewProgress(null)
+      setEngineError(error instanceof Error ? error.message : 'Review failed')
+      setResumeTick((value) => value + 1)
     })
-  }, [elo, engineReady, playerColor, publish, snapshot.fen, snapshot.status.over, snapshot.turn])
+
+    return () => {
+      cancelled = true
+      void engine.stop()
+    }
+  }, [engineReady, reviewOpen, review, snapshot.moves.length])
 
   const applyMove = useCallback(
     (from: Square, to: Square, promotion?: PromotionPiece) => {
       const current = gameRef.current
-      if (snapshot.status.over || current.turn() !== playerColor) return false
+      if (overRef.current || viewPly !== null || current.turn() !== playerColorRef.current) return false
+      if (clockRef.current.limited) {
+        const ticked = tickClock(clockRef.current, performance.now())
+        rememberClock(ticked.clock)
+        if (ticked.flagged) return false
+      }
 
       if (!promotion && isPromotionMove(current, from, to)) {
-        const legal = current
-          .moves({ square: from, verbose: true })
-          .some((move) => move.to === to)
+        const legal = current.moves({ square: from, verbose: true }).some((move) => move.to === to)
         if (!legal) return false
         setPendingPromotion({ from, to })
         return false
       }
 
       try {
-        current.move({ from, to, promotion })
+        const beforeFen = current.fen()
+        const before = analysisRef.current
+        const mover = current.turn()
+        clockStackRef.current.push({
+          whiteMs: clockRef.current.whiteMs,
+          blackMs: clockRef.current.blackMs,
+        })
+        const move = current.move({ from, to, promotion })
+        const now = performance.now()
+        if (current.isGameOver()) rememberClock(stopClock(clockRef.current, now))
+        else rememberClock(clockAfterMove(clockRef.current, mover, current.turn(), now))
+        playSound(soundFor(move, current), settingsRef.current.muted)
+        if (settingsRef.current.mode === 'assisted') {
+          pendingGradeRef.current = {
+            index: current.history().length - 1,
+            beforeFen,
+            before,
+            best: before.best ?? null,
+            uci: uciOf(move),
+            color: mover,
+            history: current.history(),
+          }
+        }
+        setLabels((labelsNow) => [...labelsNow, null])
+        setReview(null)
+        setViewPly(null)
+        haltEngine()
         publish()
         return true
       } catch {
+        clockStackRef.current.pop()
         return false
       }
     },
-    [playerColor, publish, snapshot.status.over],
+    [publish, viewPly],
   )
 
-  const selectSquare = useCallback(
-    (square: Square) => {
-      setSelected(square)
-      setDestinations(legalTargets(gameRef.current, square))
-    },
-    [],
-  )
+  const selectSquare = useCallback((square: Square) => {
+    setSelected(square)
+    setDestinations(legalTargets(gameRef.current, square))
+  }, [])
 
   const onSquareClick = useCallback(
     ({ square }: { square: string }) => {
@@ -283,7 +722,7 @@ export default function App() {
         return
       }
 
-      if (snapshot.occupied[target]) {
+      if (boardOccupied[target]) {
         const piece = gameRef.current.get(target)
         if (piece && piece.color === playerColor) {
           selectSquare(target)
@@ -294,106 +733,181 @@ export default function App() {
       setSelected(null)
       setDestinations([])
     },
-    [
-      applyMove,
-      destinations,
-      playerColor,
-      playerTurn,
-      selectSquare,
-      selected,
-      snapshot.occupied,
-    ],
+    [applyMove, boardOccupied, destinations, playerColor, playerTurn, selectSquare, selected],
   )
 
   const squareStyles = useMemo(() => {
     const styles: Record<string, CSSProperties> = {}
 
-    if (snapshot.lastMove) {
-      styles[snapshot.lastMove.from] = { backgroundColor: 'rgba(212, 168, 74, 0.42)' }
-      styles[snapshot.lastMove.to] = { backgroundColor: 'rgba(212, 168, 74, 0.55)' }
+    if (boardLast) {
+      styles[boardLast.from] = { backgroundColor: 'rgba(212, 168, 74, 0.42)' }
+      styles[boardLast.to] = { backgroundColor: 'rgba(212, 168, 74, 0.55)' }
     }
 
-    if (selected) {
+    if (selected && live) {
       styles[selected] = {
         ...styles[selected],
         boxShadow: 'inset 0 0 0 3px #f3d48a',
       }
     }
 
-    for (const square of destinations) {
-      styles[square] = {
-        ...styles[square],
-        backgroundImage: snapshot.occupied[square]
-          ? 'radial-gradient(circle, transparent 58%, rgba(28, 24, 18, 0.38) 60%)'
-          : 'radial-gradient(circle, rgba(28, 24, 18, 0.32) 18%, transparent 20%)',
+    if (live) {
+      for (const square of destinations) {
+        styles[square] = {
+          ...styles[square],
+          backgroundImage: boardOccupied[square]
+            ? 'radial-gradient(circle, transparent 58%, rgba(28, 24, 18, 0.38) 60%)'
+            : 'radial-gradient(circle, rgba(28, 24, 18, 0.32) 18%, transparent 20%)',
+        }
       }
     }
 
-    if (snapshot.kingSquare) {
-      styles[snapshot.kingSquare] = {
-        ...styles[snapshot.kingSquare],
+    if (boardKing && boardCheck) {
+      styles[boardKing] = {
+        ...styles[boardKing],
         backgroundColor: 'rgba(196, 64, 54, 0.72)',
       }
     }
 
     return styles
-  }, [destinations, selected, snapshot.kingSquare, snapshot.lastMove, snapshot.occupied])
+  }, [boardCheck, boardKing, boardLast, boardOccupied, destinations, live, selected])
 
-  const startNewGame = (side: PlayerSide = playerSide) => {
-    thinkingToken.current += 1
-    void engineRef.current?.stop()
-    const color = pickColor(side)
-    gameRef.current = new Chess()
-    startFenRef.current = START_FEN
-    setPlayerSide(side)
-    setPlayerColor(color)
-    setOrientation(orientationFor(color))
+  const arrows = useMemo(() => {
+    const next: BoardArrow[] = []
+    if (hintArrow && live) next.push(hintArrow)
+    if (coach?.bestUci) {
+      const parsed = parseUciMove(coach.bestUci)
+      if (parsed) next.push({ startSquare: parsed.from, endSquare: parsed.to, color: '#5b8def' })
+    }
+    return next
+  }, [coach, hintArrow, live])
+
+  const resetBoardState = (color: Color) => {
     setResigned(false)
+    setTimeoutResult(null)
+    resignedRef.current = false
+    timeoutRef.current = null
     setPendingPromotion(null)
     setScore(EMPTY_SCORE)
+    analysisRef.current = EMPTY_SCORE
+    pendingGradeRef.current = null
     setThinking(false)
+    setHinting(false)
+    setHintArrow(null)
+    setViewPly(null)
+    setLabels([])
+    setReview(null)
+    setReviewOpen(false)
+    setReviewProgress(null)
     setSnapshot(takeSnapshot(gameRef.current, false, color))
     setSelected(null)
     setDestinations([])
+    clockStackRef.current = []
+  }
+
+  const startNewGame = (next: SetupDraft) => {
+    unlockAudio()
+    haltEngine()
+    const color = pickColor(next.side)
+    const botChoice = botById(next.botId)
+    const elo = next.botId === 'custom' ? next.elo : botChoice.elo
+    const settingsNext: GameSettings = {
+      ...settings,
+      elo,
+      botId: next.botId,
+      playerSide: next.side,
+      orientation: orientationFor(color),
+      mode: next.mode,
+      timeControl: next.timeControl,
+      theme: next.theme,
+      muted: next.muted,
+    }
+    gameRef.current = new Chess()
+    startFenRef.current = START_FEN
+    setPlayerColor(color)
+    playerColorRef.current = color
+    setSettings(settingsNext)
+    settingsRef.current = settingsNext
+    rememberClock(createClock(timeControlById(next.timeControl), 'w'))
+    resetBoardState(color)
+    setSetupOpen(false)
+    playSound('start', settingsNext.muted)
     void engineRef.current?.newGame()
+    setResumeTick((value) => value + 1)
   }
 
   const undoTakeback = () => {
+    if (!takebacksAllowed) return
     const current = gameRef.current
     if (current.history().length === 0) return
-    thinkingToken.current += 1
-    void engineRef.current?.stop()
+    haltEngine()
     setThinking(false)
+    setHinting(false)
     setResigned(false)
+    setTimeoutResult(null)
+    resignedRef.current = false
+    timeoutRef.current = null
     setPendingPromotion(null)
+    setReview(null)
+    setReviewOpen(false)
+    pendingGradeRef.current = null
 
     current.undo()
     while (current.history().length > 0 && current.turn() !== playerColor) {
       current.undo()
     }
-    publish(false, playerColor)
+    const remaining = current.history().length
+    const snap = clockStackRef.current[remaining]
+    clockStackRef.current = clockStackRef.current.slice(0, remaining)
+    if (snap && clockRef.current.limited) {
+      rememberClock({
+        ...clockRef.current,
+        whiteMs: snap.whiteMs,
+        blackMs: snap.blackMs,
+        active: current.turn(),
+        running: true,
+        lastTick: performance.now(),
+      })
+    } else if (clockRef.current.limited) {
+      rememberClock({
+        ...clockRef.current,
+        active: current.turn(),
+        running: !current.isGameOver(),
+        lastTick: performance.now(),
+      })
+    }
+    setLabels((currentLabels) => currentLabels.slice(0, remaining))
+    setViewPly(null)
+    publish()
+    setResumeTick((value) => value + 1)
   }
 
   const resignGame = () => {
-    if (snapshot.status.over) return
-    thinkingToken.current += 1
-    void engineRef.current?.stop()
+    if (over) return
+    haltEngine()
     setThinking(false)
+    setHinting(false)
+    setHintArrow(null)
     setResigned(true)
+    resignedRef.current = true
+    rememberClock(stopClock(clockRef.current, performance.now()))
     setSnapshot(takeSnapshot(gameRef.current, true, playerColor))
+    playSound('end', settings.muted)
+  }
+
+  const loadPosition = (next: Chess, startFen: string): void => {
+    haltEngine()
+    gameRef.current = next
+    startFenRef.current = startFen
+    rememberClock(createClock(timeControlById(settings.timeControl), next.turn()))
+    resetBoardState(playerColor)
+    setResumeTick((value) => value + 1)
   }
 
   const loadFen = (value: string): string | null => {
     try {
       const next = new Chess(value.trim())
-      thinkingToken.current += 1
-      void engineRef.current?.stop()
-      gameRef.current = next
-      startFenRef.current = next.fen()
-      setResigned(false)
-      setPendingPromotion(null)
-      setScore(EMPTY_SCORE)
-      publish(false, playerColor)
+      loadPosition(next, next.fen())
       return null
     } catch {
       return 'That FEN could not be loaded.'
@@ -404,82 +918,153 @@ export default function App() {
     try {
       const next = new Chess()
       next.loadPgn(value.trim())
-      thinkingToken.current += 1
-      void engineRef.current?.stop()
-      gameRef.current = next
-      startFenRef.current =
-        next.history({ verbose: true })[0]?.before ?? next.fen()
-      setResigned(false)
-      setPendingPromotion(null)
-      setScore(EMPTY_SCORE)
-      publish(false, playerColor)
+      loadPosition(next, next.history({ verbose: true })[0]?.before ?? next.fen())
       return null
     } catch {
       return 'That PGN could not be loaded.'
     }
   }
 
-  const topCaptures =
-    orientation === 'white' ? snapshot.captures.byBlack : snapshot.captures.byWhite
-  const bottomCaptures =
-    orientation === 'white' ? snapshot.captures.byWhite : snapshot.captures.byBlack
-  const topAdvantage =
-    orientation === 'white'
-      ? Math.max(0, -snapshot.material)
-      : Math.max(0, snapshot.material)
+  const requestHint = () => {
+    if (!hintsAllowed || !playerTurn || over) return
+    unlockAudio()
+    haltEngine()
+    setHintArrow(null)
+    setHinting(true)
+  }
+
+  const openSetup = () => {
+    setDraft({
+      botId: settings.botId,
+      elo: settings.elo,
+      mode: settings.mode,
+      timeControl: settings.timeControl,
+      theme: settings.theme,
+      side: settings.playerSide,
+      muted: settings.muted,
+    })
+    setSetupOpen(true)
+  }
+
+  const jumpToPly = (ply: number) => {
+    const max = snapshot.moves.length
+    if (ply >= max) {
+      setViewPly(null)
+      return
+    }
+    setViewPly(Math.max(0, ply))
+  }
+
+  const jumpReview = (ply: number) => {
+    const move = review?.moves.find((item) => item.ply === ply)
+    if (
+      move &&
+      move.bestUci &&
+      (move.label === 'Inaccuracy' || move.label === 'Mistake' || move.label === 'Blunder')
+    ) {
+      setViewPly(Math.max(0, ply - 1))
+      return
+    }
+    jumpToPly(ply)
+  }
+
+  const topColor: Color = settings.orientation === 'white' ? 'b' : 'w'
+  const bottomColor: Color = settings.orientation === 'white' ? 'w' : 'b'
+  const topCaptures = topColor === 'w' ? boardCaptures.byWhite : boardCaptures.byBlack
+  const bottomCaptures = bottomColor === 'w' ? boardCaptures.byWhite : boardCaptures.byBlack
+  const topAdvantage = topColor === 'w' ? Math.max(0, boardMaterial) : Math.max(0, -boardMaterial)
   const bottomAdvantage =
-    orientation === 'white'
-      ? Math.max(0, snapshot.material)
-      : Math.max(0, -snapshot.material)
-  const topColor: Color = orientation === 'white' ? 'b' : 'w'
-  const bottomColor: Color = orientation === 'white' ? 'w' : 'b'
+    bottomColor === 'w' ? Math.max(0, boardMaterial) : Math.max(0, -boardMaterial)
+
+  const barFor = (color: Color) => {
+    const isPlayer = color === playerColor
+    const remaining = clock.limited ? (color === 'w' ? clock.whiteMs : clock.blackMs) : null
+    return {
+      name: isPlayer ? 'You' : bot.name,
+      rating: isPlayer ? null : settings.elo,
+      avatar: isPlayer
+        ? { fill: '#d4a84a', glyph: 'pawn' as const }
+        : { fill: bot.color, glyph: bot.glyph },
+      pieces: color === topColor ? topCaptures : bottomCaptures,
+      advantage: color === topColor ? topAdvantage : bottomAdvantage,
+      clockMs: remaining,
+      low: remaining !== null && remaining < 20_000,
+    }
+  }
+
+  const topBar = barFor(topColor)
+  const bottomBar = barFor(bottomColor)
+  const historyLabels = snapshot.moves.map((_, index) => labels[index] ?? review?.moves[index]?.label ?? null)
 
   return (
-    <div className="app-shell">
+    <div className={showEval ? 'app-shell has-eval' : 'app-shell'} data-theme={settings.theme}>
       <header className="topbar">
         <div>
           <p className="eyebrow">Single-player chess</p>
           <h1>Knightline</h1>
         </div>
-        <div className="engine-pill" data-ready={engineReady && !engineError}>
-          {engineError
-            ? engineError
-            : engineReady
-              ? thinking
-                ? 'AI thinking...'
-                : 'Stockfish ready'
-              : 'Loading engine...'}
+        <div className="top-actions">
+          <button
+            type="button"
+            className="icon-button mute-toggle"
+            aria-pressed={settings.muted}
+            aria-label={settings.muted ? 'Unmute sounds' : 'Mute sounds'}
+            onClick={() => {
+              unlockAudio()
+              setSettings((current) => ({ ...current, muted: !current.muted }))
+            }}
+          >
+            {settings.muted ? 'Muted' : 'Sound'}
+          </button>
+          <div className="engine-pill" data-ready={engineReady && !engineError}>
+            {engineError
+              ? engineError
+              : engineReady
+                ? thinking
+                  ? 'AI thinking...'
+                  : 'Stockfish ready'
+                : 'Loading engine...'}
+          </div>
         </div>
       </header>
 
       <main className="layout">
         <section className="board-column">
-          <div className="player-strip">
-            <div>
-              <strong>{topColor === playerColor ? 'You' : 'Stockfish'}</strong>
-              <span>{topColor === 'w' ? 'White' : 'Black'}</span>
-            </div>
-            <CapturedPieces color={topColor} pieces={topCaptures} advantage={topAdvantage} />
-          </div>
+          <PlayerBar
+            name={topBar.name}
+            rating={topBar.rating}
+            color={topColor}
+            avatar={topBar.avatar}
+            pieces={topBar.pieces}
+            advantage={topBar.advantage}
+            clockMs={topBar.clockMs}
+            low={topBar.low}
+          />
 
-          <div className="board-stage">
-            <p className={thinking ? 'think-slot is-on' : 'think-slot'} role="status">
+          <div className={showEval ? 'board-stage' : 'board-stage no-eval'}>
+            <p className={thinking || hinting ? 'think-slot is-on' : 'think-slot'} role="status">
               {turnLabel}
             </p>
-            <EvalBar score={score} orientation={orientation} />
-            <div className="board-frame" ref={boardFrameRef}>
+            {showEval ? <EvalBar score={score} orientation={settings.orientation} /> : null}
+            <div
+              className="board-frame"
+              ref={boardFrameRef}
+              onPointerDown={() => unlockAudio()}
+            >
               <Chessboard
                 options={{
                   id: 'knightline-board',
-                  position: snapshot.fen,
-                  boardOrientation: orientation,
+                  position: boardFen,
+                  boardOrientation: settings.orientation,
                   allowDragging: playerTurn,
                   allowDragOffBoard: false,
+                  allowDrawingArrows: false,
                   dragActivationDistance: 10,
                   animationDurationInMs: 180,
                   squareStyles,
-                  darkSquareStyle: { backgroundColor: '#8b5a3c' },
-                  lightSquareStyle: { backgroundColor: '#f0d9b5' },
+                  arrows,
+                  darkSquareStyle: { backgroundColor: theme.dark },
+                  lightSquareStyle: { backgroundColor: theme.light },
                   boardStyle: {
                     width: '100%',
                     height: '100%',
@@ -503,116 +1088,105 @@ export default function App() {
             </div>
           </div>
 
-          <div className="player-strip">
-            <div>
-              <strong>{bottomColor === playerColor ? 'You' : 'Stockfish'}</strong>
-              <span>{bottomColor === 'w' ? 'White' : 'Black'}</span>
-            </div>
-            <CapturedPieces
-              color={bottomColor}
-              pieces={bottomCaptures}
-              advantage={bottomAdvantage}
-            />
-          </div>
-        </section>
+          <PlayerBar
+            name={bottomBar.name}
+            rating={bottomBar.rating}
+            color={bottomColor}
+            avatar={bottomBar.avatar}
+            pieces={bottomBar.pieces}
+            advantage={bottomBar.advantage}
+            clockMs={bottomBar.clockMs}
+            low={bottomBar.low}
+          />
 
-        <aside className="side-panel">
-          <section className="status-card">
-            <p className="status-kicker">
-              {thinking ? 'AI thinking...' : snapshot.status.headline}
-            </p>
-            <h2>
-              {snapshot.status.over
-                ? snapshot.status.detail
-                : thinking
-                  ? 'Engine is calculating'
-                  : 'Your move'}
-            </h2>
-            <p className="status-meta">
-              Playing as {playerColor === 'w' ? 'White' : 'Black'} · {difficultyLabel(elo)} · {elo}{' '}
-              Elo
-            </p>
-            {snapshot.inCheck && !snapshot.status.over ? (
-              <p className="check-flag">King is in check</p>
-            ) : null}
-          </section>
-
-          <section className="panel-card">
-            <div className="panel-heading">
-              <h3>Difficulty</h3>
-              <span>
-                {difficultyLabel(elo)} · {elo}
-              </span>
-            </div>
-            <input
-              className="strength-slider"
-              type="range"
-              min={MIN_ELO}
-              max={MAX_ELO}
-              step={20}
-              value={elo}
-              onChange={(event) => setElo(clampElo(Number(event.target.value)))}
-              aria-label="Engine strength"
-            />
-            <div className="slider-scale">
-              <span>Beginner</span>
-              <span>Master</span>
-            </div>
-          </section>
-
-          <section className="panel-card">
-            <h3>Play as</h3>
-            <div className="segmented">
-              {(['white', 'black', 'random'] as const).map((side) => (
-                <button
-                  key={side}
-                  type="button"
-                  className={playerSide === side ? 'is-active' : ''}
-                  onClick={() => startNewGame(side)}
-                >
-                  {side === 'white' ? 'White' : side === 'black' ? 'Black' : 'Random'}
-                </button>
-              ))}
-            </div>
+          <div className="controls">
             <button
               type="button"
-              className="secondary-button full-width"
-              onClick={() =>
-                setOrientation((current) => (current === 'white' ? 'black' : 'white'))
-              }
+              className="secondary-button"
+              onClick={requestHint}
+              disabled={!hintsAllowed || !playerTurn}
             >
-              Flip board
-            </button>
-          </section>
-
-          <section className="panel-card history-card">
-            <h3>Moves</h3>
-            <MoveHistory moves={snapshot.moves} />
-          </section>
-
-          <section className="controls">
-            <button type="button" className="secondary-button" onClick={undoTakeback}>
-              Undo
-            </button>
-            <button type="button" className="primary-button" onClick={() => startNewGame()}>
-              New Game
-            </button>
-            <button
-              type="button"
-              className="danger-button"
-              onClick={resignGame}
-              disabled={snapshot.status.over}
-            >
-              Resign
+              Hint
             </button>
             <button
               type="button"
               className="secondary-button"
-              onClick={() => setImportOpen(true)}
+              onClick={undoTakeback}
+              disabled={!takebacksAllowed || snapshot.moves.length === 0}
             >
+              Undo
+            </button>
+            <button type="button" className="primary-button" onClick={openSetup}>
+              New
+            </button>
+            <button type="button" className="danger-button" onClick={resignGame} disabled={over}>
+              Resign
+            </button>
+          </div>
+        </section>
+
+        <aside className="move-panel">
+          <div className="scrub-bar">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => jumpToPly(shownPly - 1)}
+              disabled={shownPly === 0}
+            >
+              Prev
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => jumpToPly(shownPly + 1)}
+              disabled={!viewing}
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setViewPly(null)}
+              disabled={!viewing}
+            >
+              Live
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() =>
+                setSettings((current) => ({
+                  ...current,
+                  orientation: current.orientation === 'white' ? 'black' : 'white',
+                }))
+              }
+            >
+              Flip
+            </button>
+          </div>
+          <p className="opening-name">{opening ?? 'Starting position'}</p>
+          <MoveHistory
+            moves={snapshot.moves}
+            labels={settings.mode === 'assisted' || review ? historyLabels : snapshot.moves.map(() => null)}
+            activePly={shownPly}
+            onSelect={jumpToPly}
+          />
+          <div className="panel-actions">
+            <button type="button" className="secondary-button" onClick={() => setImportOpen(true)}>
               PGN / FEN
             </button>
-          </section>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                haltEngine()
+                setReviewOpen(true)
+              }}
+              disabled={!engineReady || snapshot.moves.length === 0}
+            >
+              Review
+            </button>
+          </div>
         </aside>
       </main>
 
@@ -634,6 +1208,34 @@ export default function App() {
           onClose={() => setImportOpen(false)}
           onLoadPgn={loadPgn}
           onLoadFen={loadFen}
+        />
+      ) : null}
+
+      {setupOpen ? (
+        <SetupSheet
+          draft={draft}
+          onChange={(next) => {
+            setDraft(next)
+            if (next.theme !== settings.theme || next.muted !== settings.muted) {
+              setSettings((current) => ({ ...current, theme: next.theme, muted: next.muted }))
+            }
+          }}
+          onStart={() => startNewGame(draft)}
+          onClose={() => setSetupOpen(false)}
+        />
+      ) : null}
+
+      {reviewOpen ? (
+        <ReviewPanel
+          progress={reviewProgress}
+          review={review}
+          activePly={shownPly}
+          onJump={jumpReview}
+          onClose={() => {
+            setReviewOpen(false)
+            setReviewProgress(null)
+            setResumeTick((value) => value + 1)
+          }}
         />
       ) : null}
     </div>

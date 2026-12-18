@@ -1,16 +1,47 @@
+import type { MoveQuality } from '../types'
+
 type MoveHistoryProps = {
   moves: string[]
+  labels: Array<MoveQuality | null>
+  activePly: number
+  onSelect: (ply: number) => void
 }
 
-export function MoveHistory({ moves }: MoveHistoryProps) {
-  const rows: Array<{ number: number; white?: string; black?: string }> = []
+const QUALITY_CLASS: Record<MoveQuality, string> = {
+  Book: 'q-book',
+  Best: 'q-best',
+  Good: 'q-good',
+  Inaccuracy: 'q-inaccuracy',
+  Mistake: 'q-mistake',
+  Blunder: 'q-blunder',
+}
 
-  for (let i = 0; i < moves.length; i += 2) {
+export function MoveHistory({ moves, labels, activePly, onSelect }: MoveHistoryProps) {
+  const rows: Array<{ number: number; white?: string; black?: string; whiteIndex?: number; blackIndex?: number }> = []
+  for (let index = 0; index < moves.length; index += 2) {
     rows.push({
-      number: i / 2 + 1,
-      white: moves[i],
-      black: moves[i + 1],
+      number: index / 2 + 1,
+      white: moves[index],
+      black: moves[index + 1],
+      whiteIndex: index,
+      blackIndex: moves[index + 1] ? index + 1 : undefined,
     })
+  }
+
+  const cell = (san: string | undefined, index: number | undefined) => {
+    if (!san || index === undefined) return <span className="move-san" />
+    const label = labels[index]
+    const ply = index + 1
+    return (
+      <button
+        type="button"
+        className={ply === activePly ? 'move-san is-active' : 'move-san'}
+        onClick={() => onSelect(ply)}
+      >
+        {san}
+        {label ? <i className={QUALITY_CLASS[label]}>{label}</i> : null}
+      </button>
+    )
   }
 
   return (
@@ -22,12 +53,8 @@ export function MoveHistory({ moves }: MoveHistoryProps) {
           {rows.map((row) => (
             <li key={row.number}>
               <span className="move-number">{row.number}.</span>
-              <span className={row.white && !row.black && moves.length % 2 === 1 ? 'move-san is-latest' : 'move-san'}>
-                {row.white}
-              </span>
-              <span className={row.black && moves.length % 2 === 0 ? 'move-san is-latest' : 'move-san'}>
-                {row.black ?? ''}
-              </span>
+              {cell(row.white, row.whiteIndex)}
+              {cell(row.black, row.blackIndex)}
             </li>
           ))}
         </ol>

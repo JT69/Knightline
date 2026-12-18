@@ -23,6 +23,17 @@ export function difficultyLabel(elo: number): string {
   return 'Master'
 }
 
+export function botBudget(elo: number, remainingMs: number | null): { depth: number; movetime: number } {
+  const limits = engineLimits(elo)
+  if (remainingMs === null) {
+    return { depth: limits.depth, movetime: limits.movetime }
+  }
+  const slice = remainingMs < 30_000 ? remainingMs * 0.05 : remainingMs * 0.08
+  const movetime = Math.round(Math.max(60, Math.min(limits.movetime, slice)))
+  const depth = movetime < 250 ? Math.min(limits.depth, 5) : limits.depth
+  return { depth, movetime }
+}
+
 export function engineLimits(elo: number): EngineLimits {
   const rating = clampElo(elo)
 
