@@ -113,9 +113,19 @@ export default function App() {
   const [thinking, setThinking] = useState(false)
   const [score, setScore] = useState<EngineScore>(EMPTY_SCORE)
   const [importOpen, setImportOpen] = useState(false)
+  const boardFrameRef = useRef<HTMLDivElement | null>(null)
 
   const playerTurn =
     !snapshot.status.over && snapshot.turn === playerColor && !thinking
+  const turnLabel = thinking
+    ? 'AI thinking...'
+    : snapshot.status.over
+      ? `${snapshot.status.headline} — ${snapshot.status.detail}`
+      : snapshot.inCheck
+        ? 'Check — your move'
+        : snapshot.turn === playerColor
+          ? 'Your move'
+          : 'Waiting'
 
   const publish = useCallback(
     (nextResigned = resigned, nextPlayer = playerColor) => {
@@ -135,6 +145,16 @@ export default function App() {
       settings: { elo, playerSide, orientation },
     })
   }, [elo, orientation, playerColor, playerSide, resigned, snapshot.moves])
+
+  useEffect(() => {
+    const frame = boardFrameRef.current
+    if (!frame) return
+    const blockScroll = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault()
+    }
+    frame.addEventListener('touchmove', blockScroll, { passive: false })
+    return () => frame.removeEventListener('touchmove', blockScroll)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -444,17 +464,18 @@ export default function App() {
 
           <div className="board-stage">
             <p className={thinking ? 'think-slot is-on' : 'think-slot'} role="status">
-              {thinking ? 'AI thinking...' : ''}
+              {turnLabel}
             </p>
             <EvalBar score={score} orientation={orientation} />
-            <div className="board-frame">
+            <div className="board-frame" ref={boardFrameRef}>
               <Chessboard
                 options={{
                   id: 'knightline-board',
                   position: snapshot.fen,
                   boardOrientation: orientation,
                   allowDragging: playerTurn,
-                  dragActivationDistance: 4,
+                  allowDragOffBoard: false,
+                  dragActivationDistance: 10,
                   animationDurationInMs: 180,
                   squareStyles,
                   darkSquareStyle: { backgroundColor: '#8b5a3c' },
@@ -465,6 +486,7 @@ export default function App() {
                     borderRadius: '10px',
                     overflow: 'hidden',
                     boxShadow: '0 18px 40px rgba(0, 0, 0, 0.35)',
+                    touchAction: 'none',
                   },
                   canDragPiece: ({ square }) => {
                     if (!playerTurn || !square) return false
@@ -523,6 +545,7 @@ export default function App() {
               </span>
             </div>
             <input
+              className="strength-slider"
               type="range"
               min={MIN_ELO}
               max={MAX_ELO}

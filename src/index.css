@@ -28,6 +28,8 @@ body,
 #root {
   margin: 0;
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
@@ -45,6 +47,7 @@ textarea {
 
 button {
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .app-shell {
@@ -154,7 +157,11 @@ h1 {
 .think-slot {
   grid-area: think;
   margin: 0;
-  min-height: 1.2rem;
+  height: 1.5rem;
+  line-height: 1.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: center;
   color: var(--brass-strong);
   font-size: 0.88rem;
@@ -174,6 +181,13 @@ h1 {
   position: relative;
   width: min(100%, 520px, calc(100dvh - 270px));
   aspect-ratio: 1;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.board-frame,
+.board-frame * {
+  touch-action: none;
 }
 
 .eval-wrap {
@@ -291,6 +305,13 @@ input[type='range'] {
   accent-color: var(--brass);
 }
 
+.strength-slider {
+  display: block;
+  height: 44px;
+  margin: 0;
+  touch-action: pan-x;
+}
+
 .slider-scale {
   display: flex;
   justify-content: space-between;
@@ -323,6 +344,7 @@ input[type='range'] {
 .primary-button,
 .danger-button,
 .tab {
+  min-height: 44px;
   padding: 10px 12px;
 }
 
@@ -425,7 +447,9 @@ input[type='range'] {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 4px;
+  min-height: 72px;
   padding: 14px 8px;
 }
 
@@ -444,7 +468,9 @@ input[type='range'] {
   background: transparent;
   border: 0;
   color: var(--muted);
-  padding: 4px 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
 }
 
 .tab-row {
@@ -471,9 +497,14 @@ input[type='range'] {
 
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
+}
+
+.dialog-actions button {
+  min-height: 44px;
 }
 
 .sr-only {
@@ -486,40 +517,118 @@ input[type='range'] {
 
 @media (max-width: 860px) {
   .app-shell {
-    width: min(100% - 16px, 640px);
-    padding-top: 14px;
-  }
-
-  .topbar,
-  .layout {
-    display: flex;
-    flex-direction: column;
+    width: 100%;
+    padding: 8px 10px calc(12px + env(safe-area-inset-bottom));
   }
 
   .topbar {
-    align-items: start;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
   }
 
   .layout {
-    gap: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .eyebrow {
+    display: none;
+  }
+
+  h1 {
+    font-size: 1.45rem;
+  }
+
+  .engine-pill {
+    max-width: 48%;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .side-panel {
+    display: contents;
+  }
+
+  .board-column,
+  .controls,
+  .status-card,
+  .panel-card {
+    width: 100%;
+    max-width: 100%;
+    align-self: stretch;
+  }
+
+  .board-column {
+    order: 1;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .controls {
+    order: 2;
+  }
+
+  .status-card {
+    order: 3;
+  }
+
+  .panel-card {
+    order: 4;
+  }
+
+  .player-strip {
+    padding: 6px 10px;
+    border-radius: 12px;
+    min-height: 40px;
+    max-height: 44px;
+    overflow: hidden;
+  }
+
+  .captured-row {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .captured-glyphs {
+    flex-wrap: nowrap;
+    max-width: 190px;
+    overflow-x: auto;
   }
 
   .board-stage {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'think'
       'eval'
       'board';
     justify-content: stretch;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
   }
 
   .board-frame {
-    width: 100%;
+    width: min(100%, calc(100dvh - 340px));
+    max-width: 100%;
+    margin-inline: auto;
   }
 
   .eval-wrap {
     flex-direction: row;
-    height: auto;
+    align-items: center;
+    height: 28px;
+    min-height: 28px;
     width: 100%;
   }
 
@@ -543,11 +652,17 @@ input[type='range'] {
     background: #f4eadc;
   }
 
-  .side-panel {
-    width: 100%;
-  }
-
   .move-history {
     max-height: 160px;
+  }
+
+  .promotion-dialog,
+  .import-dialog {
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+
+  .import-dialog textarea {
+    min-height: 140px;
   }
 }

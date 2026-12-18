@@ -28,6 +28,10 @@ npm run build
 npm run preview
 ```
 
+## Deploy
+
+`vercel.json` marks the app as a Vite SPA and sets `Content-Type: application/wasm` for the Stockfish worker binary. Static files are served before the SPA rewrite, so `/stockfish/*.wasm` and `/assets/*` stay intact.
+
 ## Engine notes
 
 Stockfish.js is GPL-3.0. The lite single-threaded build is served as static files and talks UCI over `postMessage`. Strength uses `UCI_LimitStrength` / `UCI_Elo` from 1320 upward, and Skill Level plus depth/movetime caps below that floor.
