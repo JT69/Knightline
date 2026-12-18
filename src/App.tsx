@@ -10,12 +10,15 @@ import { ImportExportModal } from './components/ImportExportModal'
 import { MoveHistory } from './components/MoveHistory'
 import { PlayerBar } from './components/PlayerBar'
 import { PromotionDialog } from './components/PromotionDialog'
+import { HomeScreen, type LiveAdjustments, type MatchSetup } from './components/HomeScreen'
 import { ReviewPanel } from './components/ReviewPanel'
-import { SetupSheet, type SetupDraft } from './components/SetupSheet'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
 import {
   clockAfterMove,
   createClock,
+  formatClock,
+  pauseClock,
+  resumeClock,
   stopClock,
   tickClock,
   type Clock,
@@ -81,6 +84,35 @@ function pickColor(side: PlayerSide): Color {
 
 function orientationFor(color: Color): BoardOrientation {
   return color === 'w' ? 'white' : 'black'
+}
+
+function liveFrom(settings: GameSettings): LiveAdjustments {
+  return {
+    mode: settings.mode,
+    elo: settings.elo,
+    theme: settings.theme,
+    muted: settings.muted,
+  }
+}
+
+function matchFrom(settings: GameSettings): MatchSetup {
+  return {
+    botId: settings.botId,
+    elo: settings.elo,
+    timeControl: settings.timeControl,
+    side: settings.playerSide,
+  }
+}
+
+function HomeIcon() {
+  return (
+    <svg className="home-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"
+        fill="currentColor"
+      />
+    </svg>
+  )
 }
 
 function uciOf(move: Move): string {
@@ -224,16 +256,9 @@ export default function App() {
   const [hinting, setHinting] = useState(false)
   const [score, setScore] = useState<EngineScore>(EMPTY_SCORE)
   const [importOpen, setImportOpen] = useState(false)
-  const [setupOpen, setSetupOpen] = useState(false)
-  const [draft, setDraft] = useState<SetupDraft>(() => ({
-    botId: restored.settings.botId,
-    elo: restored.settings.elo,
-    mode: restored.settings.mode,
-    timeControl: restored.settings.timeControl,
-    theme: restored.settings.theme,
-    side: restored.settings.playerSide,
-    muted: restored.settings.muted,
-  }))
+  const [atHome, setAtHome] = useState(false)
+  const [liveDraft, setLiveDraft] = useState<LiveAdjustments>(() => liveFrom(restored.settings))
+  const [matchDraft, setMatchDraft] = useState<MatchSetup>(() => matchFrom(restored.settings))
   const [viewPly, setViewPly] = useState<number | null>(null)
   const [labels, setLabels] = useState<Array<MoveQuality | null>>([])
   const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null)
@@ -268,7 +293,8 @@ export default function App() {
   const takebacksAllowed = settings.mode !== 'challenge'
   const showEval = settings.mode === 'assisted'
   const live = !viewing
-  const playerTurn = !over && live && snapshot.turn === playerColor && !thinking && !hinting && !reviewOpen
+  const playerTurn =
+    !atHome && !over && live && snapshot.turn === playerColor && !thinking && !hinting && !reviewOpen
   const theme = themeById(settings.theme)
   const bot = botById(settings.botId)
   const opening = detectOpening(snapshot.moves.slice(0, shownPly))
@@ -364,7 +390,7 @@ export default function App() {
     }
     frame.addEventListener('touchmove', blockScroll, { passive: false })
     return () => frame.removeEventListener('touchmove', blockScroll)
-  }, [])
+  }, [atHome])
 
   useEffect(() => {
     let cancelled = false
@@ -391,7 +417,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!clock.running || over) return
+    if (!clock.running || over || atHome) return
     const id = window.setInterval(() => {
       if (overRef.current) return
       const result = tickClock(clockRef.current, performance.now())
@@ -407,10 +433,10 @@ export default function App() {
       playSound('end', settingsRef.current.muted)
     }, 100)
     return () => window.clearInterval(id)
-  }, [clock.running, over])
+  }, [atHome, clock.running, over])
 
   useEffect(() => {
-    if (!engineReady || !engineRef.current || reviewOpen || hinting) return
+    if (!engineReady || !engineRef.current || reviewOpen || hinting || atHome) return
     const engine = engineRef.current
     const token = ++thinkingToken.current
     const fen = snapshot.fen
@@ -533,6 +559,7 @@ export default function App() {
       cancelled = true
     }
   }, [
+    atHome,
     engineReady,
     hinting,
     playerColor,
@@ -805,22 +832,22 @@ export default function App() {
     clockStackRef.current = []
   }
 
-  const startNewGame = (next: SetupDraft) => {
+  const startNewGame = () => {
     unlockAudio()
     haltEngine()
-    const color = pickColor(next.side)
-    const botChoice = botById(next.botId)
-    const elo = next.botId === 'custom' ? next.elo : botChoice.elo
+    const color = pickColor(matchDraft.side)
+    const botChoice = botById(matchDraft.botId)
+    const elo = matchDraft.botId === 'custom' ? matchDraft.elo : botChoice.elo
     const settingsNext: GameSettings = {
-      ...settings,
+      ...settingsRef.current,
       elo,
-      botId: next.botId,
-      playerSide: next.side,
+      botId: matchDraft.botId,
+      playerSide: matchDraft.side,
       orientation: orientationFor(color),
-      mode: next.mode,
-      timeControl: next.timeControl,
-      theme: next.theme,
-      muted: next.muted,
+      mode: liveDraft.mode,
+      timeControl: matchDraft.timeControl,
+      theme: liveDraft.theme,
+      muted: liveDraft.muted,
     }
     gameRef.current = new Chess()
     startFenRef.current = START_FEN
@@ -828,11 +855,43 @@ export default function App() {
     playerColorRef.current = color
     setSettings(settingsNext)
     settingsRef.current = settingsNext
-    rememberClock(createClock(timeControlById(next.timeControl), 'w'))
+    setLiveDraft(liveFrom(settingsNext))
+    setMatchDraft(matchFrom(settingsNext))
+    rememberClock(createClock(timeControlById(matchDraft.timeControl), 'w'))
     resetBoardState(color)
-    setSetupOpen(false)
+    setAtHome(false)
     playSound('start', settingsNext.muted)
     void engineRef.current?.newGame()
+    setResumeTick((value) => value + 1)
+  }
+
+  const goHome = () => {
+    const current = settingsRef.current
+    setLiveDraft(liveFrom(current))
+    setMatchDraft(matchFrom(current))
+    haltEngine()
+    setThinking(false)
+    setHinting(false)
+    setReviewOpen(false)
+    setReviewProgress(null)
+    setPendingPromotion(null)
+    if (!overRef.current) rememberClock(pauseClock(clockRef.current, performance.now()))
+    setAtHome(true)
+  }
+
+  const resumeGame = () => {
+    if (overRef.current) return
+    const settingsNext: GameSettings = {
+      ...settingsRef.current,
+      mode: liveDraft.mode,
+      elo: liveDraft.elo,
+      theme: liveDraft.theme,
+      muted: liveDraft.muted,
+    }
+    settingsRef.current = settingsNext
+    setSettings(settingsNext)
+    rememberClock(resumeClock(clockRef.current, performance.now()))
+    setAtHome(false)
     setResumeTick((value) => value + 1)
   }
 
@@ -933,19 +992,6 @@ export default function App() {
     setHinting(true)
   }
 
-  const openSetup = () => {
-    setDraft({
-      botId: settings.botId,
-      elo: settings.elo,
-      mode: settings.mode,
-      timeControl: settings.timeControl,
-      theme: settings.theme,
-      side: settings.playerSide,
-      muted: settings.muted,
-    })
-    setSetupOpen(true)
-  }
-
   const jumpToPly = (ply: number) => {
     const max = snapshot.moves.length
     if (ply >= max) {
@@ -999,24 +1045,38 @@ export default function App() {
   return (
     <div className={showEval ? 'app-shell has-eval' : 'app-shell'} data-theme={settings.theme}>
       <header className="topbar">
-        <div>
-          <p className="eyebrow">Single-player chess</p>
-          <h1>Knightline</h1>
+        <div className="brand">
+          {atHome ? null : (
+            <button type="button" className="home-button" onClick={goHome}>
+              <HomeIcon />
+              Home
+            </button>
+          )}
+          <div>
+            <p className="eyebrow">Single-player chess</p>
+            <h1>Knightline</h1>
+          </div>
         </div>
         <div className="top-actions">
-          <button
-            type="button"
-            className="icon-button mute-toggle"
-            aria-pressed={settings.muted}
-            aria-label={settings.muted ? 'Unmute sounds' : 'Mute sounds'}
-            onClick={() => {
-              unlockAudio()
-              setSettings((current) => ({ ...current, muted: !current.muted }))
-            }}
+          {atHome ? null : (
+            <button
+              type="button"
+              className="icon-button mute-toggle"
+              aria-pressed={settings.muted}
+              aria-label={settings.muted ? 'Unmute sounds' : 'Mute sounds'}
+              onClick={() => {
+                unlockAudio()
+                setSettings((current) => ({ ...current, muted: !current.muted }))
+              }}
+            >
+              {settings.muted ? 'Muted' : 'Sound'}
+            </button>
+          )}
+          <div
+            className="engine-pill"
+            data-ready={engineReady && !engineError}
+            data-error={engineError ? 'true' : 'false'}
           >
-            {settings.muted ? 'Muted' : 'Sound'}
-          </button>
-          <div className="engine-pill" data-ready={engineReady && !engineError}>
             {engineError
               ? engineError
               : engineReady
@@ -1028,6 +1088,29 @@ export default function App() {
         </div>
       </header>
 
+      {atHome ? (
+        <HomeScreen
+          inProgress={!over}
+          opponentName={bot.name}
+          opponentElo={settings.elo}
+          opponentFill={bot.color}
+          opponentGlyph={bot.glyph}
+          moveCount={snapshot.moves.length}
+          clockLabel={
+            clock.limited
+              ? `Paused · White ${formatClock(clock.whiteMs)} · Black ${formatClock(clock.blackMs)}`
+              : 'Paused · no clock'
+          }
+          live={liveDraft}
+          match={matchDraft}
+          onLiveChange={setLiveDraft}
+          onMatchChange={setMatchDraft}
+          onResume={resumeGame}
+          onStart={startNewGame}
+        />
+      ) : null}
+
+      {atHome ? null : (
       <main className="layout">
         <section className="board-column">
           <PlayerBar
@@ -1116,9 +1199,6 @@ export default function App() {
             >
               Undo
             </button>
-            <button type="button" className="primary-button" onClick={openSetup}>
-              New
-            </button>
             <button type="button" className="danger-button" onClick={resignGame} disabled={over}>
               Resign
             </button>
@@ -1189,6 +1269,7 @@ export default function App() {
           </div>
         </aside>
       </main>
+      )}
 
       {pendingPromotion ? (
         <PromotionDialog
@@ -1211,21 +1292,7 @@ export default function App() {
         />
       ) : null}
 
-      {setupOpen ? (
-        <SetupSheet
-          draft={draft}
-          onChange={(next) => {
-            setDraft(next)
-            if (next.theme !== settings.theme || next.muted !== settings.muted) {
-              setSettings((current) => ({ ...current, theme: next.theme, muted: next.muted }))
-            }
-          }}
-          onStart={() => startNewGame(draft)}
-          onClose={() => setSetupOpen(false)}
-        />
-      ) : null}
-
-      {reviewOpen ? (
+      {reviewOpen && !atHome ? (
         <ReviewPanel
           progress={reviewProgress}
           review={review}

@@ -54,6 +54,17 @@ export function stopClock(clock: Clock, now: number): Clock {
   return { ...ticked, running: false }
 }
 
+export function pauseClock(clock: Clock, now: number): Clock {
+  return stopClock(clock, now)
+}
+
+export function resumeClock(clock: Clock, now: number): Clock {
+  if (!clock.limited || !clock.active) return { ...clock, running: false, lastTick: now }
+  const remaining = clock.active === 'w' ? clock.whiteMs : clock.blackMs
+  if (remaining <= 0) return { ...clock, running: false, lastTick: now }
+  return { ...clock, running: true, lastTick: now }
+}
+
 export function formatClock(ms: number): string {
   const clamped = Math.max(0, ms)
   if (clamped < 20_000) {
