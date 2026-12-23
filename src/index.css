@@ -302,10 +302,10 @@ h1 {
 .marble-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 1.52;
+  aspect-ratio: 1.12;
   border-radius: 10px;
   overflow: hidden;
-  background: #1c1814;
+  background: #c5d5e4;
 }
 
 .marble-canvas {
@@ -316,24 +316,34 @@ h1 {
 }
 
 .marble-tools {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 4px;
+  pointer-events: none;
 }
 
 .marble-tools button,
 .view-choice {
   appearance: none;
   border: 1px solid var(--line);
-  background: var(--bg-card);
+  background: rgba(28, 24, 20, 0.82);
   color: inherit;
   border-radius: 999px;
   min-height: 36px;
   padding: 0 10px;
   font: inherit;
   font-size: 0.82rem;
+}
+
+.marble-tools button {
+  pointer-events: auto;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 0.72rem;
 }
 
 .marble-tools button.is-active,
@@ -354,7 +364,7 @@ h1 {
   position: absolute;
   inset: 0 auto auto 0;
   width: 100%;
-  aspect-ratio: 1.52;
+  aspect-ratio: 1.12;
   display: grid;
   grid-template-rows: repeat(8, 1fr);
   pointer-events: none;
@@ -1334,7 +1344,9 @@ input[type='range'] {
   .app-shell.has-eval .board-frame:has(.play-board.is-3d),
   .app-shell.is-online .board-frame:has(.play-board.is-3d),
   .app-shell.is-review .board-frame:has(.play-board.is-3d) {
-    width: 100%;
+    width: calc(100% + 20px);
+    max-width: none;
+    margin-inline: -10px;
   }
 
   .eval-wrap {

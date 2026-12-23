@@ -118,20 +118,20 @@ export function MarbleBoard({ fen, orientation, marks, onSquare, onReady, onFail
     <div className="marble-board">
       <div className="marble-stage" ref={stageRef}>
         <canvas key={generation} ref={canvasRef} className="marble-canvas" aria-hidden="true" />
-      </div>
-      <div className="marble-tools">
-        <button type="button" onClick={() => sceneRef.current?.resetView()}>
-          Reset view
-        </button>
-        <button type="button" onClick={() => sceneRef.current?.topView()}>
-          Top
-        </button>
-        <button type="button" className={quality === 'high' ? 'is-active' : ''} onClick={() => setQuality('high')}>
-          High
-        </button>
-        <button type="button" className={quality === 'smooth' ? 'is-active' : ''} onClick={() => setQuality('smooth')}>
-          Smooth
-        </button>
+        <div className="marble-tools">
+          <button type="button" onClick={() => sceneRef.current?.resetView()}>
+            Reset view
+          </button>
+          <button type="button" onClick={() => sceneRef.current?.topView()}>
+            Top
+          </button>
+          <button type="button" className={quality === 'high' ? 'is-active' : ''} onClick={() => setQuality('high')}>
+            High
+          </button>
+          <button type="button" className={quality === 'smooth' ? 'is-active' : ''} onClick={() => setQuality('smooth')}>
+            Smooth
+          </button>
+        </div>
       </div>
     </div>
   )

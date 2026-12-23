@@ -13,6 +13,7 @@ export interface MarbleMaterialOptions {
   contrast: number
   pivot: number
   envIntensity: number
+  bump?: number
 }
 
 const vertexHead = /* glsl */ `
@@ -110,12 +111,12 @@ export function createMarbleMaterial(options: MarbleMaterialOptions): THREE.Mesh
         vec3 nY = texture2D(uMarbleNormal, marblePw.xz).xyz * 2.0 - 1.0;
         vec3 nZ = texture2D(uMarbleNormal, marblePw.xy).xyz * 2.0 - 1.0;
         vec3 marbleBump = normalize(nX * marbleNw.x + nY * marbleNw.y + nZ * marbleNw.z);
-        normal = normalize(normal + marbleBump * 0.42);
+        normal = normalize(normal + marbleBump * ${options.bump ?? 0.42});
         `,
       )
   }
 
-  material.customProgramCacheKey = () => 'marble-triplanar-day'
+  material.customProgramCacheKey = () => `marble-triplanar-day-${options.bump ?? 0.42}`
   return material
 }
 

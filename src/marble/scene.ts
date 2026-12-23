@@ -55,7 +55,7 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
   renderer.shadowMap.autoUpdate = false
 
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x1c1814)
+  scene.background = new THREE.Color(0xc5d5e4)
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80)
   const rig = createCameraRig(camera)
   rig.setSide(options.orientation)
@@ -170,7 +170,7 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
   textures.push(hdri)
   const pmrem = new THREE.PMREMGenerator(renderer)
   scene.environment = pmrem.fromEquirectangular(hdri).texture
-  scene.environmentIntensity = 0.62
+  scene.environmentIntensity = 0.85
   pmrem.dispose()
 
   pieces = await loadPieceSet()
@@ -250,6 +250,14 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
 
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
+  const squareScreenPoint = (square: string) => {
+    const projected = squareCenter(square).project(camera)
+    const rect = options.canvas.getBoundingClientRect()
+    return {
+      x: rect.left + (projected.x * 0.5 + 0.5) * rect.width,
+      y: rect.top + (-projected.y * 0.5 + 0.5) * rect.height,
+    }
+  }
 
   return {
     setPosition(nextFen, animate) {
@@ -295,18 +303,19 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
       pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
       const pieceSquare = pieces.pickSquare(raycaster)
-      if (pieceSquare) return pieceSquare
       const hit = raycaster.intersectObject(board.pickPlane)[0]
-      return hit ? board.squareFromPoint(hit.point) : null
+      const planeSquare = hit ? board.squareFromPoint(hit.point) : null
+      if (!planeSquare) return pieceSquare
+      if (!pieceSquare || pieceSquare === planeSquare) return planeSquare
+      // A nearer tall piece can cover the centre of the square behind it.
+      const planePoint = squareScreenPoint(planeSquare)
+      const piecePoint = squareScreenPoint(pieceSquare)
+      const planeDist = Math.hypot(clientX - planePoint.x, clientY - planePoint.y)
+      const pieceDist = Math.hypot(clientX - piecePoint.x, clientY - piecePoint.y)
+      return planeDist <= pieceDist ? planeSquare : pieceSquare
     },
     squareScreen(square) {
-      const c = squareCenter(square)
-      const v = c.clone().project(camera)
-      const rect = options.canvas.getBoundingClientRect()
-      return {
-        x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
-        y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
-      }
+      return squareScreenPoint(square)
     },
     beginPointer(id, x, y) {
       rig.beginPointer(id, x, y)

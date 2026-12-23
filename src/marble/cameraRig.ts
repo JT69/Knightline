@@ -16,12 +16,15 @@ export interface CameraRig {
   movedFar: () => boolean
 }
 
-const DEFAULT_PHI = 0.92
+const DEFAULT_PHI = 0.7
 const MIN_PHI = 0.08
 const BOARD_TOP = 0.02
 const TAP_SLOP = 14
-const FRAME_HALF = 5.36
-const FIT_MARGIN = 0.96
+const FRAME_HALF = 4.42
+const FIT_MARGIN = 0.99
+const NEAR_HALF = 4
+const NEAR_SPAN = 1.9
+const PIECE_TOP = 1.55
 
 export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
   const target = new THREE.Vector3(0, 0.28, -1.15)
@@ -63,20 +66,30 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
   }
 
   const frameFits = () => {
-    const corners = [
-      [-FRAME_HALF, -0.32, -FRAME_HALF],
-      [FRAME_HALF, -0.32, -FRAME_HALF],
-      [-FRAME_HALF, -0.32, FRAME_HALF],
-      [FRAME_HALF, -0.32, FRAME_HALF],
-      [-FRAME_HALF, 1.35, -FRAME_HALF],
-      [FRAME_HALF, 1.35, -FRAME_HALF],
-      [-FRAME_HALF, 1.35, FRAME_HALF],
-      [FRAME_HALF, 1.35, FRAME_HALF],
+    const nearZ = side === 'white' ? -4 : 4
+    const farZ = side === 'white' ? 4 : -4
+    const left = new THREE.Vector3(-NEAR_HALF, 0.02, nearZ).project(camera)
+    const right = new THREE.Vector3(NEAR_HALF, 0.02, nearZ).project(camera)
+    const nearSpan = Math.abs(right.x - left.x)
+    const corners: Array<[number, number, number]> = [
+      [-FRAME_HALF, -0.28, -FRAME_HALF],
+      [FRAME_HALF, -0.28, -FRAME_HALF],
+      [-FRAME_HALF, -0.28, FRAME_HALF],
+      [FRAME_HALF, -0.28, FRAME_HALF],
+      [-FRAME_HALF, 0.12, -FRAME_HALF],
+      [FRAME_HALF, 0.12, -FRAME_HALF],
+      [-FRAME_HALF, 0.12, FRAME_HALF],
+      [FRAME_HALF, 0.12, FRAME_HALF],
+      [-3.5, PIECE_TOP, nearZ],
+      [3.5, PIECE_TOP, nearZ],
+      [-3.5, PIECE_TOP, farZ],
+      [3.5, PIECE_TOP, farZ],
     ]
-    return corners.every(([x, y, z]) => {
+    const frameVisible = corners.every(([x, y, z]) => {
       const projected = new THREE.Vector3(x, y, z).project(camera)
       return Math.abs(projected.x) <= FIT_MARGIN && Math.abs(projected.y) <= FIT_MARGIN && projected.z < 1
     })
+    return frameVisible && nearSpan <= NEAR_SPAN
   }
 
   const fit = (width: number, height: number) => {

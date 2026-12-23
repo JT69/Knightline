@@ -62,10 +62,10 @@ export function createBoard(): BoardView {
   group.add(shadowPlane)
 
   const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(10.3, 0.28, 10.3),
+    new THREE.BoxGeometry(8.72, 0.22, 8.72),
     new THREE.MeshPhysicalMaterial({ color: 0xe7e1d6, roughness: 0.28, metalness: 0.04, clearcoat: 0.6 }),
   )
-  frame.position.y = -0.16
+  frame.position.y = -0.13
   frame.receiveShadow = true
   frame.castShadow = true
   group.add(frame)
@@ -73,18 +73,18 @@ export function createBoard(): BoardView {
   const lip = new THREE.Group()
   const addLip = (w: number, d: number, x: number, z: number) => {
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w, 0.08, d),
+      new THREE.BoxGeometry(w, 0.07, d),
       new THREE.MeshPhysicalMaterial({ color: 0xd9d1c4, roughness: 0.22, metalness: 0.08, clearcoat: 0.8 }),
     )
-    mesh.position.set(x, 0.01, z)
+    mesh.position.set(x, 0.012, z)
     mesh.receiveShadow = true
     mesh.castShadow = true
     lip.add(mesh)
   }
-  addLip(10.55, 1.2, 0, 4.68)
-  addLip(10.55, 1.2, 0, -4.68)
-  addLip(1.2, 8.15, 4.68, 0)
-  addLip(1.2, 8.15, -4.68, 0)
+  addLip(8.78, 0.36, 0, 4.2)
+  addLip(8.78, 0.36, 0, -4.2)
+  addLip(0.36, 8.04, 4.2, 0)
+  addLip(0.36, 8.04, -4.2, 0)
   group.add(lip)
 
   const marks = new THREE.Group()
@@ -114,15 +114,16 @@ export function createBoard(): BoardView {
         colorMap: frameMaps.color,
         normalMap: frameMaps.normal,
         roughMap: frameMaps.rough,
-        scale: 0.42,
-        offset: new THREE.Vector3(0.2, 0.4, 0.1),
-        roughness: 0.28,
-        clearcoat: 0.4,
-        clearcoatRoughness: 0.1,
-        lift: 1.02,
-        contrast: 1.25,
-        pivot: 0.7,
-        envIntensity: 0.45,
+        scale: 1.15,
+        offset: new THREE.Vector3(0.35, 0.2, 0.15),
+        roughness: 0.22,
+        clearcoat: 0.62,
+        clearcoatRoughness: 0.07,
+        lift: 0.62,
+        contrast: 2.4,
+        pivot: 0.82,
+        envIntensity: 0.9,
+        bump: 0.85,
       })
       const previousFrame = frame.material
       frame.material = stone
@@ -143,12 +144,17 @@ export function createBoard(): BoardView {
     showMarks(next) {
       lastMarks = next
       marks.clear()
-      if (next.selected) marks.add(ring(next.selected, 0xf0d48a, 0.42))
+      if (next.selected) {
+        marks.add(ring(next.selected, 0x1a140c, 0.4, 0.12))
+        marks.add(ring(next.selected, 0xffe08a, 0.42, 0.08))
+      }
       for (const square of next.destinations) {
-        if (next.occupied[square]) marks.add(ring(square, 0xf4efe4, 0.34))
-        else {
-          marks.add(dot(square, 0x1d1a16, 0.16))
-          marks.add(dot(square, 0xfff8e6, 0.11))
+        if (next.occupied[square]) {
+          marks.add(ring(square, 0x1a140c, 0.3, 0.12))
+          marks.add(ring(square, 0xfff6df, 0.32, 0.08))
+        } else {
+          marks.add(ring(square, 0x1a140c, 0.16, 0.1))
+          marks.add(ring(square, 0xfff4d2, 0.18, 0.07))
         }
       }
       for (const arrow of next.arrows) marks.add(arrowMesh(arrow.from, arrow.to, arrow.color))
@@ -175,8 +181,8 @@ function boardShader(boardMap: THREE.Texture): THREE.ShaderMaterial {
       tDiffuse: { value: null },
       textureMatrix: { value: null },
       boardMap: { value: boardMap },
-      uReflect: { value: 0.22 },
-      uRough: { value: 0.12 },
+      uReflect: { value: 0.52 },
+      uRough: { value: 0.06 },
     },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix;
@@ -204,12 +210,11 @@ function boardShader(boardMap: THREE.Texture): THREE.ShaderMaterial {
         vec3 refl = texture2DProj(tDiffuse, vReflectUv).rgb;
         vec3 viewDir = normalize(cameraPosition - vWorld);
         float fresnel = pow(1.0 - max(viewDir.y, 0.0), 2.2);
-        float mirror = mix(uReflect * 0.4, min(uReflect + 0.22, 0.7), fresnel);
-        mirror *= 1.0 - uRough * 0.35;
-        // Keep dark squares reading as black marble instead of a sky reflection.
-        float dark = 1.0 - smoothstep(0.08, 0.28, dot(board, vec3(0.3, 0.5, 0.2)));
-        mirror *= mix(1.0, 0.22, dark);
-        vec3 lit = mix(board * 1.02, board * board * 0.72, dark);
+        float mirror = mix(uReflect * 0.62, min(uReflect + 0.34, 0.9), fresnel);
+        mirror *= 1.0 - uRough * 0.25;
+        float dark = 1.0 - smoothstep(0.18, 0.55, dot(board, vec3(0.3, 0.5, 0.2)));
+        mirror *= mix(1.0, 0.84, dark);
+        vec3 lit = board * mix(1.04, 1.08, dark);
         vec3 color = mix(lit, refl, mirror);
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
@@ -256,21 +261,19 @@ function paintBoard(
       ctx.scale(scale, scale)
       const ox = ((seed * 37) % 180) - 90
       const oy = ((seed * 53) % 180) - 90
-      ctx.drawImage(img, -cell * 0.85 + ox, -cell * 0.85 + oy, cell * 1.7, cell * 1.7)
+      ctx.filter = darkSquare ? 'brightness(1.55) contrast(1.28)' : 'contrast(2.1) brightness(0.97)'
+      ctx.drawImage(img, -cell * 0.95 + ox, -cell * 0.95 + oy, cell * 1.9, cell * 1.9)
+      ctx.filter = 'none'
       ctx.restore()
-      if (darkSquare) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.58)'
-        ctx.fillRect(x + inset, y + inset, cell - inset * 2, cell - inset * 2)
-      }
       const square = `${String.fromCharCode(97 + file)}${rank + 1}`
       if (marks.checkSquare === square) {
-        ctx.fillStyle = 'rgba(196, 52, 44, 0.55)'
+        ctx.fillStyle = 'rgba(214, 48, 40, 0.62)'
         ctx.fillRect(x + inset, y + inset, cell - inset * 2, cell - inset * 2)
       } else if (marks.lastMove?.to === square) {
-        ctx.fillStyle = 'rgba(232, 184, 74, 0.42)'
+        ctx.fillStyle = 'rgba(240, 188, 64, 0.55)'
         ctx.fillRect(x + inset, y + inset, cell - inset * 2, cell - inset * 2)
       } else if (marks.lastMove?.from === square) {
-        ctx.fillStyle = 'rgba(232, 184, 74, 0.28)'
+        ctx.fillStyle = 'rgba(240, 188, 64, 0.38)'
         ctx.fillRect(x + inset, y + inset, cell - inset * 2, cell - inset * 2)
       }
       if (marks.showCoordinates) drawCoordinate(ctx, square, file, rank, x, y, cell, darkSquare, marks.orientation)
@@ -307,26 +310,14 @@ function drawCoordinate(
   }
 }
 
-function ring(square: string, color: number, radius: number): THREE.Mesh {
+function ring(square: string, color: number, radius: number, thickness = 0.08): THREE.Mesh {
   const mesh = new THREE.Mesh(
-    new THREE.RingGeometry(radius, radius + 0.06, 40),
+    new THREE.RingGeometry(radius, radius + thickness, 48),
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthTest: false }),
   )
   const c = squareCenter(square)
   mesh.rotation.x = -Math.PI / 2
   mesh.position.set(c.x, 0.014, c.z)
-  mesh.renderOrder = 3
-  return mesh
-}
-
-function dot(square: string, color: number, radius: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.CircleGeometry(radius, 24),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthTest: false }),
-  )
-  const c = squareCenter(square)
-  mesh.rotation.x = -Math.PI / 2
-  mesh.position.set(c.x, color === 0xfff8e6 ? 0.016 : 0.014, c.z)
   mesh.renderOrder = 3
   return mesh
 }
@@ -339,8 +330,8 @@ function arrowMesh(from: string, to: string, color: string): THREE.Object3D {
   dir.normalize()
   const group = new THREE.Group()
   const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92, depthTest: false })
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, length, 10), material)
-  const head = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 12), material)
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, length, 12), material)
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.32, 14), material)
   shaft.position.y = length / 2
   head.position.y = length + 0.1
   group.add(shaft, head)
