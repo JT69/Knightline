@@ -9,6 +9,7 @@ import { PlayerBar } from './PlayerBar'
 import { PromotionDialog } from './PromotionDialog'
 import { ReviewPanel } from './ReviewPanel'
 import { isPromotionMove, legalTargets, parseUciMove } from '../lib/chessUtils'
+import { hintForPosition, hintResultIsCurrent } from '../lib/hint'
 import { saveAccountGame, saveAccountNickname } from '../lib/account'
 import { inviteUrl, loadIdentity, saveOnlineCode } from '../lib/identity'
 import { loadNicknames, saveNickname } from '../lib/nicknames'
@@ -73,7 +74,8 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
   const [confirmResign, setConfirmResign] = useState(false)
   const [viewPly, setViewPly] = useState<number | null>(null)
   const [copied, setCopied] = useState('')
-  const [hintArrow, setHintArrow] = useState<{ startSquare: string; endSquare: string; color: string } | null>(null)
+  const [hintArrow, setHintArrow] = useState<{ fen: string; startSquare: string; endSquare: string; color: string } | null>(null)
+  const hintRequest = useRef(0)
   const [nicknameDraft, setNicknameDraft] = useState('')
   const [reviewOpen, setReviewOpen] = useState(false)
   const [review, setReview] = useState<ReviewSummary | null>(null)
@@ -320,6 +322,8 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
     )
     setSelected(null)
     setViewPly(null)
+    hintRequest.current += 1
+    setHintArrow(null)
     void run(() => submitMove(current, secret, from, to, promotion))
     return true
   }
@@ -490,8 +494,9 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
 
   const reviewMove = review?.moves.find((item) => item.ply === (reviewOpen ? shownPly + 1 : shownPly))
   const better = reviewMove ? betterMoveUci(reviewMove) : null
+  const shownHint = hintForPosition(hintArrow, view?.fen ?? game?.fen ?? '', Boolean(game) && !viewing && !reviewOpen)
   const arrows = [
-    ...(hintArrow && !reviewOpen ? [hintArrow] : []),
+    ...(shownHint ? [shownHint] : []),
     ...(better
       ? (() => {
           const parsed = parseUciMove(better)
@@ -620,13 +625,17 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
               className="secondary-button"
               disabled={!myTurn}
               onClick={() => {
+                const requestedFen = game.fen
+                const requestId = ++hintRequest.current
+                setHintArrow(null)
                 const engine = new StockfishEngine()
                 void engine.ready().then(async () => {
-                  const best = await engine.bestMove(game.fen, 12, 400)
+                  const best = await engine.bestMove(requestedFen, 12, 400)
                   engine.terminate()
-                  if (!best?.uci) return
+                  const currentFen = gameRef.current?.fen ?? ''
+                  if (!best?.uci || !hintResultIsCurrent(requestedFen, currentFen, requestId, hintRequest.current)) return
                   const parsed = parseUciMove(best.uci)
-                  if (parsed) setHintArrow({ startSquare: parsed.from, endSquare: parsed.to, color: '#e0b33a' })
+                  if (parsed) setHintArrow({ fen: requestedFen, startSquare: parsed.from, endSquare: parsed.to, color: '#e0b33a' })
                 })
               }}
             >

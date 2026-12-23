@@ -48,6 +48,7 @@ import {
 } from './lib/account'
 import { gameCodeFromLocation, loadIdentity, saveIdentity, saveOnlineCode, setGameUrl } from './lib/identity'
 import { playSound, unlockAudio, type SoundKind } from './lib/sounds'
+import { hintForPosition, hintResultIsCurrent } from './lib/hint'
 import { takeSnapshot } from './lib/snapshot'
 import { loadSavedGame, saveGame } from './lib/storage'
 import {
@@ -282,7 +283,7 @@ export default function App() {
   const [matchDraft, setMatchDraft] = useState<MatchSetup>(() => matchFrom(restored.settings))
   const [viewPly, setViewPly] = useState<number | null>(null)
   const [labels, setLabels] = useState<Array<MoveQuality | null>>([])
-  const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null)
+  const [hintArrow, setHintArrow] = useState<(BoardArrow & { fen: string }) | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [reviewProgress, setReviewProgress] = useState<number | null>(null)
   const [review, setReview] = useState<ReviewSummary | null>(null)
@@ -318,7 +319,7 @@ export default function App() {
   const showEval = settings.mode === 'assisted'
   const live = !viewing
   const playerTurn =
-    !atHome && !over && live && snapshot.turn === playerColor && !thinking && !hinting && !reviewOpen
+    !atHome && !over && live && snapshot.turn === playerColor && !thinking && !reviewOpen
   const theme = themeById(settings.theme)
   const bot = botById(settings.botId)
   const opening = detectOpening(snapshot.moves.slice(0, shownPly))
@@ -367,6 +368,7 @@ export default function App() {
     setSelected(null)
     setDestinations([])
     setHintArrow(null)
+    setHinting(false)
   }, [])
 
   const rememberClock = (next: Clock) => {
@@ -621,10 +623,10 @@ export default function App() {
     void engine
       .bestMove(fen, 12, 400)
       .then((result) => {
-        if (cancelled || token !== thinkingToken.current) return
+        if (cancelled || !hintResultIsCurrent(fen, gameRef.current.fen(), token, thinkingToken.current)) return
         const parsed = result?.uci ? parseUciMove(result.uci) : null
         if (parsed) {
-          setHintArrow({ startSquare: parsed.from, endSquare: parsed.to, color: '#e0b33a' })
+          setHintArrow({ fen, startSquare: parsed.from, endSquare: parsed.to, color: '#e0b33a' })
         }
         setHinting(false)
         setResumeTick((value) => value + 1)
@@ -765,6 +767,7 @@ export default function App() {
         setReview(null)
         setViewPly(null)
         haltEngine()
+        setHinting(false)
         publish()
         return true
       } catch {
@@ -808,13 +811,14 @@ export default function App() {
 
   const arrows = useMemo(() => {
     const next: BoardArrow[] = []
-    if (hintArrow && live) next.push(hintArrow)
+    const shownHint = hintForPosition(hintArrow, boardFen, live)
+    if (shownHint) next.push(shownHint)
     if (coach?.bestUci) {
       const parsed = parseUciMove(coach.bestUci)
       if (parsed) next.push({ startSquare: parsed.from, endSquare: parsed.to, color: '#5b8def' })
     }
     return next
-  }, [coach, hintArrow, live])
+  }, [boardFen, coach, hintArrow, live])
 
   const resetBoardState = (color: Color) => {
     setResigned(false)
@@ -956,6 +960,7 @@ export default function App() {
     settingsRef.current = settingsNext
     setSettings(settingsNext)
     rememberClock(resumeClock(clockRef.current, performance.now()))
+    setHintArrow((current) => hintForPosition(current, gameRef.current.fen(), true))
     setAtHome(false)
     setResumeTick((value) => value + 1)
   }

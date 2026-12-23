@@ -61,7 +61,10 @@ export function PlayBoard(props: PlayBoardProps) {
   )
 
   return (
-    <div className={show3d ? 'play-board is-3d' : 'play-board'}>
+    <div
+      className={show3d ? 'play-board is-3d' : 'play-board'}
+      data-arrows={props.arrows.map((arrow) => `${arrow.startSquare}${arrow.endSquare}:${arrow.color}`).join(',')}
+    >
       <div className={show3d ? 'board-flat is-hidden' : 'board-flat'} aria-hidden={show3d} inert={show3d}>
         <Chessboard
           options={{

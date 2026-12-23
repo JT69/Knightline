@@ -51,6 +51,10 @@ export function createBoard(): BoardView {
     multisample: 4,
     shader: boardShader(boardTexture),
   })
+  // Reflector clones shader uniforms, including the board texture. The clone keeps
+  // its own upload version, so later canvas paints would never reach the GPU.
+  const boardMaterial = reflector.material as THREE.ShaderMaterial
+  boardMaterial.uniforms.boardMap.value = boardTexture
   reflector.rotation.x = -Math.PI / 2
   group.add(reflector)
 
@@ -246,8 +250,10 @@ function paintBoard(
       // Plane UVs run opposite the file index, so this parity puts the dark marble on a1.
       const darkSquare = (file + rank) % 2 === 0
       const img = darkSquare ? darkImg : lightImg
-      const x = file * cell
-      const y = (7 - rank) * cell
+      // The board plane shows this canvas rotated 180 degrees, so paint the
+      // opposite file and rank. Square colours stay correct either way.
+      const x = (7 - file) * cell
+      const y = rank * cell
       const inset = 3
       ctx.save()
       ctx.beginPath()
