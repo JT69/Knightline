@@ -1,0 +1,29 @@
+Knightline marble lab — asset licences and credits
+
+All third-party files in this prototype are hosted with the page. Nothing is loaded from Poly Haven or ambientCG at runtime.
+
+Chess set model
+- Asset: Chess Set
+- Author: Riley Queen
+- Source: https://polyhaven.com/a/chess_set
+- Licence: CC0 1.0, https://polyhaven.com/license
+- Use: Staunton piece meshes and the shared mesh buffer. The original board and piece textures are not used; marble maps are applied in the lab.
+
+HDRIs
+- Qwantani Noon (Pure Sky), photography by Greg Zaal, processing by Jarod Guest, https://polyhaven.com/a/qwantani_noon_puresky, CC0. Used as day.hdr.
+- Brown Photostudio 02, Sergej Majboroda, https://polyhaven.com/a/brown_photostudio_02, CC0. Used as brass.hdr.
+- Studio Small 09, Sergej Majboroda, https://polyhaven.com/a/studio_small_09, CC0. Used as onyx.hdr.
+- Licence text: https://polyhaven.com/license
+- Poly Haven assets are CC0. Credit is included here because these files came from Poly Haven.
+
+Marble maps, ambientCG, CC0, https://docs.ambientcg.com/license/
+- Marble 004, bright white marble, https://ambientcg.com/view?id=Marble004
+- Marble 016, black marble with pale veins, https://ambientcg.com/view?id=Marble016
+- Marble 014, cream marble, https://ambientcg.com/view?id=Marble014
+- Marble 009, dark green marble, https://ambientcg.com/view?id=Marble009
+- Marble 012, grey marble, https://ambientcg.com/view?id=Marble012
+- Marble 006, dark charcoal stone, https://ambientcg.com/view?id=Marble006
+- ambientCG assets are CC0 and do not require attribution. Credits are included for the comparison.
+
+Original work
+- Board layout, frame, camera, lighting setup, and interface were made for this prototype.

@@ -1,0 +1,126 @@
+import * as THREE from 'three'
+
+export interface MarbleMaterialOptions {
+  colorMap: THREE.Texture
+  normalMap: THREE.Texture
+  roughMap: THREE.Texture
+  scale: number
+  offset: THREE.Vector3
+  roughness: number
+  clearcoat: number
+  clearcoatRoughness: number
+  lift: number
+  contrast: number
+  pivot: number
+  envIntensity: number
+}
+
+const vertexHead = /* glsl */ `
+varying vec3 vMarblePos;
+varying vec3 vMarbleNrm;
+`
+
+const vertexBody = /* glsl */ `
+float marbleUnit = length(modelMatrix[0].xyz);
+vMarblePos = transformed * marbleUnit;
+vMarbleNrm = normalize(objectNormal);
+`
+
+const fragmentHead = /* glsl */ `
+uniform sampler2D uMarbleColor;
+uniform sampler2D uMarbleNormal;
+uniform sampler2D uMarbleRough;
+uniform float uMarbleScale;
+uniform vec3 uMarbleOffset;
+uniform float uMarbleRoughness;
+uniform float uMarbleLift;
+uniform float uMarbleContrast;
+uniform float uMarblePivot;
+varying vec3 vMarblePos;
+varying vec3 vMarbleNrm;
+
+vec3 marbleWeights(vec3 n) {
+  vec3 w = pow(abs(n), vec3(5.0));
+  return w / max(dot(w, vec3(1.0)), 1e-4);
+}
+
+vec4 sampleMarble(sampler2D map, vec3 p, vec3 w) {
+  vec4 x = texture2D(map, p.zy);
+  vec4 y = texture2D(map, p.xz);
+  vec4 z = texture2D(map, p.xy);
+  return x * w.x + y * w.y + z * w.z;
+}
+`
+
+export function createMarbleMaterial(options: MarbleMaterialOptions): THREE.MeshPhysicalMaterial {
+  const material = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: options.roughness,
+    metalness: 0.02,
+    clearcoat: options.clearcoat,
+    clearcoatRoughness: options.clearcoatRoughness,
+    envMapIntensity: options.envIntensity,
+    reflectivity: 0.7,
+  })
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uMarbleColor = { value: options.colorMap }
+    shader.uniforms.uMarbleNormal = { value: options.normalMap }
+    shader.uniforms.uMarbleRough = { value: options.roughMap }
+    shader.uniforms.uMarbleScale = { value: options.scale }
+    shader.uniforms.uMarbleOffset = { value: options.offset }
+    shader.uniforms.uMarbleRoughness = { value: options.roughness }
+    shader.uniforms.uMarbleLift = { value: options.lift }
+    shader.uniforms.uMarbleContrast = { value: options.contrast }
+    shader.uniforms.uMarblePivot = { value: options.pivot }
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${vertexHead}`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n${vertexBody}`)
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${fragmentHead}`)
+      .replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+        vec3 marbleN = normalize(vMarbleNrm);
+        vec3 marbleW = marbleWeights(marbleN);
+        vec3 marbleP = vMarblePos * uMarbleScale + uMarbleOffset;
+        vec4 marbleSample = sampleMarble(uMarbleColor, marbleP, marbleW);
+        vec3 marbleRgb = clamp((marbleSample.rgb - vec3(uMarblePivot)) * uMarbleContrast + vec3(uMarblePivot), 0.0, 1.0);
+        diffuseColor.rgb *= marbleRgb * uMarbleLift;
+        `,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        /* glsl */ `
+        float roughnessFactor = roughness;
+        float marbleRough = sampleMarble(uMarbleRough, vMarblePos * uMarbleScale + uMarbleOffset, marbleWeights(normalize(vMarbleNrm))).g;
+        roughnessFactor = clamp(mix(uMarbleRoughness, marbleRough, 0.18), 0.04, 0.55);
+        `,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        /* glsl */ `
+        vec3 marbleNw = marbleWeights(normalize(vMarbleNrm));
+        vec3 marblePw = vMarblePos * uMarbleScale + uMarbleOffset;
+        vec3 nX = texture2D(uMarbleNormal, marblePw.zy).xyz * 2.0 - 1.0;
+        vec3 nY = texture2D(uMarbleNormal, marblePw.xz).xyz * 2.0 - 1.0;
+        vec3 nZ = texture2D(uMarbleNormal, marblePw.xy).xyz * 2.0 - 1.0;
+        vec3 marbleBump = normalize(nX * marbleNw.x + nY * marbleNw.y + nZ * marbleNw.z);
+        normal = normalize(normal + marbleBump * 0.42);
+        `,
+      )
+  }
+
+  material.customProgramCacheKey = () => 'marble-triplanar-v4'
+  return material
+}
+
+export function configureMarbleTexture(texture: THREE.Texture, color: boolean): void {
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.anisotropy = 8
+  texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace
+  texture.needsUpdate = true
+}
