@@ -4,7 +4,8 @@ import { Chess, type Square } from 'chess.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { createBoard, squareCenter } from './board'
 import { createCameraRig } from './cameraRig'
-import { LOOKS, lookById, marbleUrl, type LookId, type Quality } from './looks'
+import { LOOKS, lookById, marbleUrl, type Look, type LookId, type Quality } from './looks'
+import type { PieceStyle } from './pieces'
 import { configureMarbleTexture } from './marbleMaterial'
 import { loadPieceSet, type PieceMaps, type PieceSet } from './pieces'
 
@@ -77,6 +78,24 @@ if (!webglAvailable()) {
     const message = error instanceof Error ? error.message : 'The marble board failed to load.'
     showMessage('Could not load the board', message)
   })
+}
+
+function pieceStyle(look: Look): PieceStyle {
+  return {
+    whiteRough: look.pieceRoughness,
+    blackRough: look.blackRoughness,
+    clearcoatRoughness: look.clearcoatRoughness,
+    whiteLift: look.whiteLift,
+    blackLift: look.blackLift,
+    whiteEnv: look.pieceEnv,
+    blackEnv: look.blackEnv,
+    whiteClearcoat: look.pieceClearcoat,
+    blackClearcoat: look.blackClearcoat,
+    whiteContrast: look.whiteContrast,
+    blackContrast: look.blackContrast,
+    whitePivot: look.whitePivot,
+    blackPivot: look.blackPivot,
+  }
 }
 
 function webglAvailable(): boolean {
@@ -182,10 +201,10 @@ async function start(): Promise<void> {
     const frameId = look.frame === 'onyx' ? look.darkMarble : look.lightMarble
     const frameMaps = look.frame === 'brass' ? null : await loadMaps(frameId, 'smooth')
     board.setLook(look, light, dark, frameMaps)
-    pieces?.restyle(white, black, look.pieceRoughness, look.pieceRoughness + 0.02, look.clearcoatRoughness, look.whiteLift, look.blackLift, look.pieceEnv, look.pieceClearcoat)
+    pieces?.restyle(white, black, pieceStyle(look))
     scene.background = new THREE.Color(look.background)
     scene.environment = pmrem.fromEquirectangular(hdri).texture
-    scene.environmentIntensity = look.id === 'onyx' ? 0.42 : 0.7
+    scene.environmentIntensity = look.environment
     scene.fog = new THREE.Fog(look.fog, 22, 48)
     renderer.toneMappingExposure = look.exposure
     sun.color.set(look.sunColor)
@@ -211,7 +230,7 @@ async function start(): Promise<void> {
     const frameId = look.frame === 'onyx' ? look.darkMarble : look.lightMarble
     const frameMaps = look.frame === 'brass' ? null : await loadMaps(frameId, 'high')
     board.setLook(look, sharpLight, sharpDark, frameMaps)
-    pieces?.restyle(sharpWhite, sharpBlack, look.pieceRoughness, look.pieceRoughness + 0.02, look.clearcoatRoughness, look.whiteLift, look.blackLift, look.pieceEnv, look.pieceClearcoat)
+    pieces?.restyle(sharpWhite, sharpBlack, pieceStyle(look))
     invalidate()
   }
 

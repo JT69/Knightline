@@ -87,7 +87,10 @@ export function createMarbleMaterial(options: MarbleMaterialOptions): THREE.Mesh
         vec3 marbleW = marbleWeights(marbleN);
         vec3 marbleP = vMarblePos * uMarbleScale + uMarbleOffset;
         vec4 marbleSample = sampleMarble(uMarbleColor, marbleP, marbleW);
-        vec3 marbleRgb = clamp((marbleSample.rgb - vec3(uMarblePivot)) * uMarbleContrast + vec3(uMarblePivot), 0.0, 1.0);
+        // Contrast in display space. The sampled marble is linear, and dark stone sits near zero there.
+        vec3 marbleSrgb = pow(max(marbleSample.rgb, vec3(0.0)), vec3(0.4545));
+        marbleSrgb = clamp((marbleSrgb - vec3(uMarblePivot)) * uMarbleContrast + vec3(uMarblePivot), 0.0, 1.0);
+        vec3 marbleRgb = pow(marbleSrgb, vec3(2.2));
         diffuseColor.rgb *= marbleRgb * uMarbleLift;
         `,
       )
@@ -113,7 +116,7 @@ export function createMarbleMaterial(options: MarbleMaterialOptions): THREE.Mesh
       )
   }
 
-  material.customProgramCacheKey = () => 'marble-triplanar-v4'
+  material.customProgramCacheKey = () => 'marble-triplanar-v5'
   return material
 }
 

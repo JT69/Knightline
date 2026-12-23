@@ -40,11 +40,27 @@ export interface PieceActor {
   root: THREE.Group
 }
 
+export interface PieceStyle {
+  whiteRough: number
+  blackRough: number
+  clearcoatRoughness: number
+  whiteLift: number
+  blackLift: number
+  whiteEnv: number
+  blackEnv: number
+  whiteClearcoat: number
+  blackClearcoat: number
+  whiteContrast: number
+  blackContrast: number
+  whitePivot: number
+  blackPivot: number
+}
+
 export interface PieceSet {
   group: THREE.Group
   actors: PieceActor[]
   sync: (places: { square: string; color: Color; type: PieceSymbol }[]) => void
-  restyle: (white: PieceMaps, black: PieceMaps, whiteRough: number, blackRough: number, clearcoat: number, whiteLift: number, blackLift: number, pieceEnv: number, pieceClearcoat: number) => void
+  restyle: (white: PieceMaps, black: PieceMaps, style: PieceStyle) => void
   actorAt: (square: string) => PieceActor | undefined
   pickSquare: (raycaster: THREE.Raycaster) => string | null
 }
@@ -79,7 +95,21 @@ export async function loadPieceSet(): Promise<PieceSet> {
   const actors: PieceActor[] = []
   let whiteMaps: PieceMaps | null = null
   let blackMaps: PieceMaps | null = null
-  let style = { whiteRough: 0.16, blackRough: 0.16, clearcoat: 0.04, whiteLift: 1, blackLift: 1.2, pieceEnv: 0.62, pieceClearcoat: 0.7 }
+  let style: PieceStyle = {
+    whiteRough: 0.22,
+    blackRough: 0.3,
+    clearcoatRoughness: 0.08,
+    whiteLift: 1,
+    blackLift: 1,
+    whiteEnv: 0.42,
+    blackEnv: 0.2,
+    whiteClearcoat: 0.28,
+    blackClearcoat: 0.16,
+    whiteContrast: 1.45,
+    blackContrast: 1.9,
+    whitePivot: 0.78,
+    blackPivot: 0.24,
+  }
 
   const geometryFor = (color: Color, type: PieceSymbol) => {
     const name = NODE[color][type]
@@ -105,10 +135,10 @@ export async function loadPieceSet(): Promise<PieceSet> {
     return { id: `${color}${type}${index}`, color, type, square, root }
   }
 
-  const restyle: PieceSet['restyle'] = (white, black, whiteRough, blackRough, clearcoat, whiteLift, blackLift, pieceEnv, pieceClearcoat) => {
+  const restyle: PieceSet['restyle'] = (white, black, next) => {
     whiteMaps = white
     blackMaps = black
-    style = { whiteRough, blackRough, clearcoat, whiteLift, blackLift, pieceEnv, pieceClearcoat }
+    style = next
     for (const actor of actors) applyStyle(actor)
   }
 
@@ -129,12 +159,12 @@ export async function loadPieceSet(): Promise<PieceSet> {
       scale: actor.type === 'p' ? 3.1 : 2.35,
       offset,
       roughness: actor.color === 'w' ? style.whiteRough : style.blackRough,
-      clearcoat: style.pieceClearcoat,
-      clearcoatRoughness: style.clearcoat,
+      clearcoat: actor.color === 'w' ? style.whiteClearcoat : style.blackClearcoat,
+      clearcoatRoughness: style.clearcoatRoughness,
       lift: actor.color === 'w' ? style.whiteLift : style.blackLift,
-      contrast: actor.color === 'w' ? 1.95 : 1.85,
-      pivot: actor.color === 'w' ? 0.7 : 0.2,
-      envIntensity: actor.color === 'b' ? style.pieceEnv * 1.15 : style.pieceEnv,
+      contrast: actor.color === 'w' ? style.whiteContrast : style.blackContrast,
+      pivot: actor.color === 'w' ? style.whitePivot : style.blackPivot,
+      envIntensity: actor.color === 'w' ? style.whiteEnv : style.blackEnv,
     })
     if (prev instanceof THREE.Material) prev.dispose()
   }

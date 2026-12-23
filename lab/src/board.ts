@@ -133,8 +133,8 @@ export function createBoard(): BoardView {
         clearcoat: look.frame === 'onyx' ? 0.35 : 0.4,
         clearcoatRoughness: 0.1,
         lift: look.frame === 'onyx' ? 1.15 : 1.02,
-        contrast: 1.35,
-        pivot: look.frame === 'onyx' ? 0.16 : 0.62,
+        contrast: 1.25,
+        pivot: look.frame === 'onyx' ? 0.16 : 0.7,
         envIntensity: 0.45,
       })
       frame.material = stone
