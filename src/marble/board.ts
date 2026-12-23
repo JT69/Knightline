@@ -220,6 +220,16 @@ function boardShader(boardMap: THREE.Texture): THREE.ShaderMaterial {
         mirror *= mix(1.0, 0.84, dark);
         vec3 lit = board * mix(1.04, 1.08, dark);
         vec3 color = mix(lit, refl, mirror);
+        // Dark squares were mixing in the pale sky reflection, which lifted the
+        // charcoal marble to mid grey and tinted it blue. Keep the stone, and
+        // add only a soft neutral sheen so the polish and veins stay visible.
+        float charcoal = 1.0 - smoothstep(0.16, 0.46, dot(board, vec3(0.3, 0.5, 0.2)));
+        float reflLuma = dot(max(refl, vec3(0.0)), vec3(0.30, 0.50, 0.20));
+        vec3 softRefl = mix(vec3(reflLuma), refl, 0.22);
+        softRefl = softRefl / (vec3(1.0) + softRefl * 1.6);
+        float sheen = mix(0.12, 0.26, fresnel) * (1.0 - uRough * 0.25);
+        vec3 polished = board * 0.90 + softRefl * sheen * (1.0 - board);
+        color = mix(color, polished, charcoal);
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
