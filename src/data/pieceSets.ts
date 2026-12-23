@@ -11,7 +11,12 @@ export const PIECE_SETS: PieceSet[] = [
   { id: 'line', name: 'Line' },
   { id: 'bold', name: 'Bold' },
   { id: 'flat', name: 'Flat' },
+  { id: 'traditional', name: 'Traditional' },
 ]
+
+export function isPieceSetId(value: string): value is PieceSetId {
+  return PIECE_SETS.some((set) => set.id === value)
+}
 
 const CODES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'] as const
 

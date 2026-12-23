@@ -1,6 +1,7 @@
 import { BOTS, CUSTOM_BOT, type Bot, type BotGlyph } from '../data/bots'
 import { PIECE_SETS, piecePreviewSrc } from '../data/pieceSets'
 import { THEMES } from '../data/themes'
+import { swatchStyle } from '../lib/boardLook'
 import { TIME_CONTROLS } from '../data/timeControls'
 import { MAX_ELO, MIN_ELO } from '../lib/difficulty'
 import type { PlayMode, PlayerSide, ThemeId, TimeControlId } from '../types'
@@ -124,8 +125,8 @@ export function HomeScreen({
               className={live.theme === theme.id ? 'theme-swatch is-active' : 'theme-swatch'}
               onClick={() => onLiveChange({ ...live, theme: theme.id })}
             >
-              <span style={{ background: theme.light }} />
-              <span style={{ background: theme.dark }} />
+              <span style={swatchStyle(theme, 'light')} />
+              <span style={swatchStyle(theme, 'dark')} />
               {theme.name}
             </button>
           ))}
@@ -144,6 +145,10 @@ export function HomeScreen({
             </button>
           ))}
         </div>
+        <p className="home-note">
+          Traditional pieces by Colin M.L. Burnett, used under the BSD licence.{' '}
+          <a href={`${import.meta.env.BASE_URL}pieces/traditional/LICENSE.txt`}>Licence and source</a>
+        </p>
         <button
           type="button"
           className="secondary-button full-width"

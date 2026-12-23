@@ -1,5 +1,6 @@
 import { PIECE_SETS, piecePreviewSrc } from '../data/pieceSets'
 import { THEMES } from '../data/themes'
+import { swatchStyle } from '../lib/boardLook'
 import type { PieceSetId, ThemeId } from '../types'
 
 type BoardSheetProps = {
@@ -22,7 +23,7 @@ export function BoardSheet({ theme, pieceSet, keepAwake, onTheme, onPieceSet, on
             ×
           </button>
         </div>
-        <h3>Board colour</h3>
+        <h3>Board style</h3>
         <div className="theme-row">
           {THEMES.map((item) => (
             <button
@@ -31,8 +32,8 @@ export function BoardSheet({ theme, pieceSet, keepAwake, onTheme, onPieceSet, on
               className={theme === item.id ? 'theme-swatch is-active' : 'theme-swatch'}
               onClick={() => onTheme(item.id)}
             >
-              <span style={{ background: item.light }} />
-              <span style={{ background: item.dark }} />
+              <span style={swatchStyle(item, 'light')} />
+              <span style={swatchStyle(item, 'dark')} />
               {item.name}
             </button>
           ))}
@@ -52,6 +53,10 @@ export function BoardSheet({ theme, pieceSet, keepAwake, onTheme, onPieceSet, on
             </button>
           ))}
         </div>
+        <p className="home-note">
+          Traditional pieces by Colin M.L. Burnett, used under the BSD licence.{' '}
+          <a href={`${import.meta.env.BASE_URL}pieces/traditional/LICENSE.txt`}>Licence and source</a>
+        </p>
         <button type="button" className="secondary-button full-width" aria-pressed={keepAwake} onClick={() => onKeepAwake(!keepAwake)}>
           {keepAwake ? 'Keep screen awake: on' : 'Keep screen awake: off'}
         </button>

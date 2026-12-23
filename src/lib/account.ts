@@ -1,6 +1,8 @@
 import { supabase } from './supabaseClient'
 import { loadIdentity, saveIdentity } from './identity'
 import { loadNicknames, replaceNicknames, type NicknameMap } from './nicknames'
+import { isPieceSetId } from '../data/pieceSets'
+import { isThemeId } from '../data/themes'
 import type { GameSettings } from '../types'
 
 export type AccountState = {
@@ -80,8 +82,8 @@ function preferencesFrom(value: unknown): Partial<GameSettings> | null {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
   const next: Partial<GameSettings> = {}
-  if (typeof raw.theme === 'string') next.theme = raw.theme as GameSettings['theme']
-  if (typeof raw.pieceSet === 'string') next.pieceSet = raw.pieceSet as GameSettings['pieceSet']
+  if (typeof raw.theme === 'string' && isThemeId(raw.theme)) next.theme = raw.theme
+  if (typeof raw.pieceSet === 'string' && isPieceSetId(raw.pieceSet)) next.pieceSet = raw.pieceSet
   if (typeof raw.keepAwake === 'boolean') next.keepAwake = raw.keepAwake
   if (typeof raw.muted === 'boolean') next.muted = raw.muted
   if (raw.mode === 'challenge' || raw.mode === 'friendly' || raw.mode === 'assisted') next.mode = raw.mode

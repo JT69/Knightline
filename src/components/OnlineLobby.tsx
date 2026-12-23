@@ -13,7 +13,7 @@ type OnlineLobbyProps = {
 export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
   const [name, setName] = useState(() => loadIdentity().name)
   const [side, setSide] = useState<'w' | 'b' | 'random'>('random')
-  const [timeControl, setTimeControl] = useState<TimeControlId>('5+0')
+  const [timeControl, setTimeControl] = useState<TimeControlId>('unlimited')
   const [allowHints, setAllowHints] = useState(false)
   const [joinCode, setJoinCode] = useState('')
   const [savedCode, setSavedCode] = useState<string | null>(() => loadOnlineCode())

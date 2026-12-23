@@ -1,0 +1,10 @@
+Knightline board textures
+=========================
+
+The SVG textures in this folder (maple, oak, marble, and ink) are
+original artwork drawn for Knightline. They are not copied from
+Chess.com or any other board library.
+
+Licence: these files may be used, copied, and shown as part of the
+Knightline chess app, including on the public website. They are bundled
+with the app and are not loaded from a third-party server.

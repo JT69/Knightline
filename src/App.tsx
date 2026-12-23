@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Color, type Move, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { botById } from './data/bots'
 import { detectOpening, isBookLine } from './data/openings'
 import { themeById } from './data/themes'
+import { buildSquareStyles, notationStyles } from './lib/boardLook'
 import { timeControlById } from './data/timeControls'
 import { EvalBar } from './components/EvalBar'
 import { ImportExportModal } from './components/ImportExportModal'
@@ -117,7 +118,7 @@ function matchFrom(settings: GameSettings): MatchSetup {
   return {
     botId: settings.botId,
     elo: settings.elo,
-    timeControl: settings.timeControl,
+    timeControl: 'unlimited',
     side: settings.playerSide,
   }
 }
@@ -805,41 +806,17 @@ export default function App() {
     [applyMove, boardOccupied, destinations, playerColor, playerTurn, selectSquare, selected],
   )
 
-  const squareStyles = useMemo(() => {
-    const styles: Record<string, CSSProperties> = {}
-
-    if (boardLast) {
-      styles[boardLast.from] = { backgroundColor: 'rgba(212, 168, 74, 0.42)' }
-      styles[boardLast.to] = { backgroundColor: 'rgba(212, 168, 74, 0.55)' }
-    }
-
-    if (selected && live) {
-      styles[selected] = {
-        ...styles[selected],
-        boxShadow: 'inset 0 0 0 3px #f3d48a',
-      }
-    }
-
-    if (live) {
-      for (const square of destinations) {
-        styles[square] = {
-          ...styles[square],
-          backgroundImage: boardOccupied[square]
-            ? 'radial-gradient(circle, transparent 58%, rgba(28, 24, 18, 0.38) 60%)'
-            : 'radial-gradient(circle, rgba(28, 24, 18, 0.32) 18%, transparent 20%)',
-        }
-      }
-    }
-
-    if (boardKing && boardCheck) {
-      styles[boardKing] = {
-        ...styles[boardKing],
-        backgroundColor: 'rgba(196, 64, 54, 0.72)',
-      }
-    }
-
-    return styles
-  }, [boardCheck, boardKing, boardLast, boardOccupied, destinations, live, selected])
+  const squareStyles = useMemo(
+    () =>
+      buildSquareStyles(theme, {
+        lastMove: boardLast,
+        selected: selected && live ? selected : null,
+        destinations: live ? destinations : [],
+        occupied: boardOccupied,
+        checkSquare: boardKing && boardCheck ? boardKing : null,
+      }),
+    [boardCheck, boardKing, boardLast, boardOccupied, destinations, live, selected, theme],
+  )
 
   const arrows = useMemo(() => {
     const next: BoardArrow[] = []
@@ -1299,6 +1276,7 @@ export default function App() {
                   arrows,
                   darkSquareStyle: { backgroundColor: theme.dark },
                   lightSquareStyle: { backgroundColor: theme.light },
+                  ...notationStyles(theme),
                   boardStyle: {
                     width: '100%',
                     height: '100%',

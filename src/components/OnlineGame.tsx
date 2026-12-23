@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Color, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { detectOpening } from '../data/openings'
@@ -16,6 +16,7 @@ import { loadPlayerId, loadSeatSecret, randomSecret, saveSeatSecret } from '../l
 import { nextSelectedSquare } from '../lib/selection'
 import { bindWakeLockVisibility, setWakeLockWanted } from '../lib/wakeLock'
 import { pieceRenderers } from '../data/pieceSets'
+import { buildSquareStyles, notationStyles } from '../lib/boardLook'
 import type { PieceSetId } from '../types'
 import {
   answerDraw,
@@ -275,28 +276,15 @@ export function OnlineGame({ code, theme, pieceSet, keepAwake, muted, onHome, on
   const opening = detectOpening(sans.slice(0, shownPly))
 
   const squareStyles = useMemo(() => {
-    const styles: Record<string, CSSProperties> = {}
-    if (!view) return styles
-    if (view.lastMove) {
-      styles[view.lastMove.from] = { backgroundColor: 'rgba(212, 168, 74, 0.42)' }
-      styles[view.lastMove.to] = { backgroundColor: 'rgba(212, 168, 74, 0.55)' }
-    }
-    if (selected && myTurn) styles[selected] = { ...styles[selected], boxShadow: 'inset 0 0 0 3px #f3d48a' }
-    if (myTurn) {
-      for (const square of destinations) {
-        styles[square] = {
-          ...styles[square],
-          backgroundImage: view.occupied[square]
-            ? 'radial-gradient(circle, transparent 58%, rgba(28, 24, 18, 0.38) 60%)'
-            : 'radial-gradient(circle, rgba(28, 24, 18, 0.32) 18%, transparent 20%)',
-        }
-      }
-    }
-    if (view.kingSquare && view.inCheck) {
-      styles[view.kingSquare] = { ...styles[view.kingSquare], backgroundColor: 'rgba(196, 64, 54, 0.72)' }
-    }
-    return styles
-  }, [destinations, myTurn, selected, view])
+    if (!view) return {}
+    return buildSquareStyles(theme, {
+      lastMove: view.lastMove,
+      selected: selected && myTurn ? selected : null,
+      destinations: myTurn ? destinations : [],
+      occupied: view.occupied,
+      checkSquare: view.kingSquare && view.inCheck ? view.kingSquare : null,
+    })
+  }, [destinations, myTurn, selected, theme, view])
 
   const run = async (action: () => Promise<ChessGameRow | null>) => {
     const current = gameRef.current
@@ -593,6 +581,7 @@ export function OnlineGame({ code, theme, pieceSet, keepAwake, muted, onHome, on
                 pieces,
                 darkSquareStyle: { backgroundColor: theme.dark },
                 lightSquareStyle: { backgroundColor: theme.light },
+                ...notationStyles(theme),
                 boardStyle: {
                   width: '100%',
                   height: '100%',
