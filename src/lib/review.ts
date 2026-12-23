@@ -4,12 +4,21 @@ import type { EngineScore, MoveQuality } from '../types'
 export type ReviewedMove = {
   ply: number
   san: string
+  uci: string
   color: Color
   label: MoveQuality
   cpl: number
   accuracy: number
   evalWhite: number
   bestUci: string | null
+}
+
+export function betterMoveUci(move: ReviewedMove): string | null {
+  if (!move.bestUci) return null
+  if (move.bestUci.slice(0, 4) === move.uci.slice(0, 4) && (move.bestUci[4] ?? '') === (move.uci[4] ?? '')) {
+    return null
+  }
+  return move.bestUci
 }
 
 export type ReviewSummary = {

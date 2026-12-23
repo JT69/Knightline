@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { TIME_CONTROLS } from '../data/timeControls'
+import { saveDisplayName } from '../lib/account'
 import { loadIdentity, loadOnlineCode, saveIdentity } from '../lib/identity'
 import { createOnlineGame, fetchGame } from '../lib/online'
+import { loadPlayerId, loadSeatSecret, randomSecret, saveSeatSecret } from '../lib/seatSecret'
 import type { TimeControlId } from '../types'
 
 type OnlineLobbyProps = {
@@ -12,6 +14,7 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
   const [name, setName] = useState(() => loadIdentity().name)
   const [side, setSide] = useState<'w' | 'b' | 'random'>('random')
   const [timeControl, setTimeControl] = useState<TimeControlId>('5+0')
+  const [allowHints, setAllowHints] = useState(false)
   const [joinCode, setJoinCode] = useState('')
   const [savedCode, setSavedCode] = useState<string | null>(() => loadOnlineCode())
   const [savedDetail, setSavedDetail] = useState('Checking the saved game…')
@@ -22,14 +25,14 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
     const code = loadOnlineCode()
     if (!code) return
     let cancelled = false
-    void fetchGame(code)
+    void fetchGame(code, loadSeatSecret(code, loadIdentity().token))
       .then((game) => {
         if (cancelled) return
         if (!game || game.status === 'finished' || game.status === 'abandoned') {
           setSavedCode(null)
           return
         }
-        const opponent = game.white_token === loadIdentity().token ? game.black_name : game.white_name
+        const opponent = game.seat === 'w' ? game.black_name : game.white_name
         setSavedDetail(
           game.status === 'waiting'
             ? `${code} · waiting for an opponent`
@@ -48,19 +51,23 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
     setName(value)
     const identity = loadIdentity()
     saveIdentity({ ...identity, name: value })
+    void saveDisplayName(value).catch(() => undefined)
   }
 
   const create = async () => {
     setBusy(true)
     setError('')
     try {
-      const identity = loadIdentity()
+      const secret = randomSecret()
       const game = await createOnlineGame({
         name,
-        token: identity.token,
+        secret,
+        playerId: loadPlayerId(),
         timeControl,
         side,
+        allowHints,
       })
+      saveSeatSecret(game.code, secret)
       onEnter(game.code)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create the game')
@@ -78,7 +85,7 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
     setBusy(true)
     setError('')
     try {
-      const game = await fetchGame(next)
+      const game = await fetchGame(next, loadSeatSecret(next, loadIdentity().token))
       if (!game) {
         setError('No game found for that code')
         return
@@ -142,6 +149,15 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="secondary-button full-width"
+          aria-pressed={allowHints}
+          onClick={() => setAllowHints((value) => !value)}
+        >
+          {allowHints ? 'Allow hints: on' : 'Allow hints: off'}
+        </button>
+        <p className="home-note">Hints stay off unless you turn them on. This cannot change after the game starts.</p>
         <button type="button" className="primary-button full-width" onClick={() => void create()} disabled={busy}>
           Create game
         </button>

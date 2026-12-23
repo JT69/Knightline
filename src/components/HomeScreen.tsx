@@ -1,4 +1,5 @@
 import { BOTS, CUSTOM_BOT, type Bot, type BotGlyph } from '../data/bots'
+import { PIECE_SETS, piecePreviewSrc } from '../data/pieceSets'
 import { THEMES } from '../data/themes'
 import { TIME_CONTROLS } from '../data/timeControls'
 import { MAX_ELO, MIN_ELO } from '../lib/difficulty'
@@ -10,6 +11,8 @@ export type LiveAdjustments = {
   elo: number
   theme: ThemeId
   muted: boolean
+  pieceSet: import('../types').PieceSetId
+  keepAwake: boolean
 }
 
 export type MatchSetup = {
@@ -127,6 +130,28 @@ export function HomeScreen({
             </button>
           ))}
         </div>
+        <h3>Pieces</h3>
+        <div className="piece-row">
+          {PIECE_SETS.map((set) => (
+            <button
+              key={set.id}
+              type="button"
+              className={live.pieceSet === set.id ? 'piece-choice is-active' : 'piece-choice'}
+              onClick={() => onLiveChange({ ...live, pieceSet: set.id })}
+            >
+              <img src={piecePreviewSrc(set.id)} alt="" />
+              {set.name}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="secondary-button full-width"
+          aria-pressed={live.keepAwake}
+          onClick={() => onLiveChange({ ...live, keepAwake: !live.keepAwake })}
+        >
+          {live.keepAwake ? 'Keep screen awake: on' : 'Keep screen awake: off'}
+        </button>
         <button
           type="button"
           className="secondary-button full-width"

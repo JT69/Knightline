@@ -10,11 +10,16 @@ import { ImportExportModal } from './components/ImportExportModal'
 import { MoveHistory } from './components/MoveHistory'
 import { PlayerBar } from './components/PlayerBar'
 import { PromotionDialog } from './components/PromotionDialog'
+import { AccountPanel } from './components/AccountPanel'
+import { BoardSheet } from './components/BoardSheet'
 import { HomeScreen, type LiveAdjustments, type MatchSetup } from './components/HomeScreen'
 import { OnlineGame } from './components/OnlineGame'
 import { OnlineLobby } from './components/OnlineLobby'
 import { ReviewPanel } from './components/ReviewPanel'
+import { pieceRenderers } from './data/pieceSets'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
+import { nextSelectedSquare } from './lib/selection'
+import { bindWakeLockVisibility, setWakeLockWanted } from './lib/wakeLock'
 import {
   clockAfterMove,
   createClock,
@@ -29,6 +34,7 @@ import { botBudget, DEFAULT_ELO } from './lib/difficulty'
 import { StockfishEngine } from './lib/engine'
 import { replayTo } from './lib/replay'
 import {
+  betterMoveUci,
   classifyMove,
   scoreToCp,
   summarize,
@@ -36,7 +42,12 @@ import {
   type ReviewedMove,
   type ReviewSummary,
 } from './lib/review'
-import { gameCodeFromLocation, saveOnlineCode, setGameUrl } from './lib/identity'
+import {
+  carryLocalIntoAccount,
+  loadAccountPreferences,
+  saveAccountPreferences,
+} from './lib/account'
+import { gameCodeFromLocation, loadIdentity, saveIdentity, saveOnlineCode, setGameUrl } from './lib/identity'
 import { playSound, unlockAudio, type SoundKind } from './lib/sounds'
 import { takeSnapshot } from './lib/snapshot'
 import { loadSavedGame, saveGame } from './lib/storage'
@@ -63,6 +74,8 @@ const DEFAULT_SETTINGS: GameSettings = {
   timeControl: 'unlimited',
   theme: 'walnut',
   muted: false,
+  pieceSet: 'classic',
+  keepAwake: true,
 }
 
 type BoardArrow = { startSquare: string; endSquare: string; color: string }
@@ -95,6 +108,8 @@ function liveFrom(settings: GameSettings): LiveAdjustments {
     elo: settings.elo,
     theme: settings.theme,
     muted: settings.muted,
+    pieceSet: settings.pieceSet,
+    keepAwake: settings.keepAwake,
   }
 }
 
@@ -270,6 +285,9 @@ export default function App() {
   const [reviewOpen, setReviewOpen] = useState(false)
   const [reviewProgress, setReviewProgress] = useState<number | null>(null)
   const [review, setReview] = useState<ReviewSummary | null>(null)
+  const [boardOpen, setBoardOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const [hintNote, setHintNote] = useState('')
   const [resumeTick, setResumeTick] = useState(0)
   const boardFrameRef = useRef<HTMLDivElement | null>(null)
 
@@ -310,7 +328,8 @@ export default function App() {
     )
   const upcoming = review?.moves.find((move) => move.ply === shownPly + 1)
   const played = review?.moves.find((move) => move.ply === shownPly)
-  const coach = flagged(upcoming) ? upcoming : flagged(played) ? played : null
+  const reviewMove = reviewOpen ? (upcoming ?? played) : null
+  const coach = reviewMove && betterMoveUci(reviewMove) ? reviewMove : flagged(upcoming) ? upcoming : flagged(played) ? played : null
 
   const resultLine = (() => {
     if (timeoutResult === 'draw') return 'Time — draw, opponent cannot mate'
@@ -360,6 +379,10 @@ export default function App() {
   }
 
   useEffect(() => {
+    void saveAccountPreferences(settings, loadIdentity().name).catch(() => undefined)
+  }, [settings])
+
+  useEffect(() => {
     saveGame({
       startFen: startFenRef.current,
       moves: snapshot.moves,
@@ -386,6 +409,16 @@ export default function App() {
     snapshot.moves,
     timeoutResult,
   ])
+
+  useEffect(() => bindWakeLockVisibility(), [])
+
+  useEffect(() => {
+    const playing = !atHome && !onlineCode && !over
+    void setWakeLockWanted(settings.keepAwake && playing)
+    return () => {
+      if (!onlineCode) void setWakeLockWanted(false)
+    }
+  }, [atHome, onlineCode, over, settings.keepAwake])
 
   useEffect(() => {
     const frame = boardFrameRef.current
@@ -657,6 +690,7 @@ export default function App() {
         return {
           ply: index + 1,
           san: move.san,
+          uci: move.uci,
           color: move.color,
           label: graded.label,
           cpl: graded.cpl,
@@ -750,21 +784,23 @@ export default function App() {
       if (!playerTurn) return
       const target = square as Square
 
-      if (selected && destinations.includes(target)) {
-        applyMove(selected, target)
+      const piece = gameRef.current.get(target)
+      const next = nextSelectedSquare({
+        selected,
+        target,
+        destinations,
+        pieceColor: piece?.color ?? null,
+        playerColor,
+      })
+      if (next.moveTo && selected) {
+        applyMove(selected, next.moveTo)
         return
       }
-
-      if (boardOccupied[target]) {
-        const piece = gameRef.current.get(target)
-        if (piece && piece.color === playerColor) {
-          selectSquare(target)
-          return
-        }
+      if (next.selected) selectSquare(next.selected)
+      else {
+        setSelected(null)
+        setDestinations([])
       }
-
-      setSelected(null)
-      setDestinations([])
     },
     [applyMove, boardOccupied, destinations, playerColor, playerTurn, selectSquare, selected],
   )
@@ -854,6 +890,8 @@ export default function App() {
       timeControl: matchDraft.timeControl,
       theme: liveDraft.theme,
       muted: liveDraft.muted,
+      pieceSet: liveDraft.pieceSet,
+      keepAwake: liveDraft.keepAwake,
     }
     gameRef.current = new Chess()
     startFenRef.current = START_FEN
@@ -945,6 +983,8 @@ export default function App() {
       elo: liveDraft.elo,
       theme: liveDraft.theme,
       muted: liveDraft.muted,
+      pieceSet: liveDraft.pieceSet,
+      keepAwake: liveDraft.keepAwake,
     }
     settingsRef.current = settingsNext
     setSettings(settingsNext)
@@ -1043,7 +1083,12 @@ export default function App() {
   }
 
   const requestHint = () => {
-    if (!hintsAllowed || !playerTurn || over) return
+    if (!hintsAllowed) {
+      setHintNote('Hints are off in Challenge. Switch to Friendly to use them.')
+      return
+    }
+    if (!playerTurn || over) return
+    setHintNote('')
     unlockAudio()
     haltEngine()
     setHintArrow(null)
@@ -1060,16 +1105,11 @@ export default function App() {
   }
 
   const jumpReview = (ply: number) => {
-    const move = review?.moves.find((item) => item.ply === ply)
-    if (
-      move &&
-      move.bestUci &&
-      (move.label === 'Inaccuracy' || move.label === 'Mistake' || move.label === 'Blunder')
-    ) {
-      setViewPly(Math.max(0, ply - 1))
+    if (ply <= 0) {
+      setViewPly(0)
       return
     }
-    jumpToPly(ply)
+    setViewPly(Math.max(0, ply - 1))
   }
 
   const topColor: Color = settings.orientation === 'white' ? 'b' : 'w'
@@ -1102,7 +1142,7 @@ export default function App() {
 
   return (
     <div
-      className={`${showEval && !onlineCode ? 'app-shell has-eval' : 'app-shell'}${onlineCode && !atHome ? ' is-online' : ''}`}
+      className={`${showEval && !onlineCode ? 'app-shell has-eval' : 'app-shell'}${onlineCode && !atHome ? ' is-online' : ''}${reviewOpen ? ' is-review' : ''}`}
       data-theme={settings.theme}
     >
       <header className="topbar">
@@ -1119,6 +1159,14 @@ export default function App() {
           </div>
         </div>
         <div className="top-actions">
+          {atHome ? null : (
+            <button type="button" className="icon-button" onClick={() => setBoardOpen(true)}>
+              Board
+            </button>
+          )}
+          <button type="button" className="icon-button" onClick={() => setAccountOpen(true)}>
+            Account
+          </button>
           {atHome ? null : (
             <button
               type="button"
@@ -1204,6 +1252,8 @@ export default function App() {
           key={onlineCode}
           code={onlineCode}
           theme={theme}
+          pieceSet={settings.pieceSet}
+          keepAwake={settings.keepAwake}
           muted={settings.muted}
           onHome={leaveOnline}
           onOpenCode={enterOnline}
@@ -1237,6 +1287,7 @@ export default function App() {
               <Chessboard
                 options={{
                   id: 'knightline-board',
+                  pieces: pieceRenderers(settings.pieceSet),
                   position: boardFen,
                   boardOrientation: settings.orientation,
                   allowDragging: playerTurn,
@@ -1282,12 +1333,27 @@ export default function App() {
             low={bottomBar.low}
           />
 
+          {hintNote ? (
+            <p className="hint-flag">
+              {hintNote}{' '}
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setSettings((current) => ({ ...current, mode: 'friendly' }))
+                  setHintNote('')
+                }}
+              >
+                Enable hints
+              </button>
+            </p>
+          ) : null}
           <div className="controls">
             <button
               type="button"
               className="secondary-button"
               onClick={requestHint}
-              disabled={!hintsAllowed || !playerTurn}
+              disabled={hintsAllowed && (!playerTurn || over)}
             >
               Hint
             </button>
@@ -1361,6 +1427,7 @@ export default function App() {
               onClick={() => {
                 haltEngine()
                 setReviewOpen(true)
+                if (snapshot.moves.length > 0) setViewPly(snapshot.moves.length - 1)
               }}
               disabled={!engineReady || snapshot.moves.length === 0}
             >
@@ -1392,15 +1459,49 @@ export default function App() {
         />
       ) : null}
 
+      {boardOpen ? (
+        <BoardSheet
+          theme={settings.theme}
+          pieceSet={settings.pieceSet}
+          keepAwake={settings.keepAwake}
+          onTheme={(theme) => setSettings((current) => ({ ...current, theme }))}
+          onPieceSet={(pieceSet) => setSettings((current) => ({ ...current, pieceSet }))}
+          onKeepAwake={(keepAwake) => setSettings((current) => ({ ...current, keepAwake }))}
+          onClose={() => setBoardOpen(false)}
+        />
+      ) : null}
+
+      {accountOpen ? (
+        <AccountPanel
+          onClose={() => setAccountOpen(false)}
+          onSignedIn={() => {
+            void (async () => {
+              await carryLocalIntoAccount(settingsRef.current, loadIdentity().name)
+              const remote = await loadAccountPreferences()
+              if (!remote) return
+              if (remote.displayName) {
+                const identity = loadIdentity()
+                saveIdentity({ ...identity, name: remote.displayName })
+              }
+              if (remote.preferences) {
+                setSettings((current) => ({ ...current, ...remote.preferences }))
+              }
+            })().catch(() => undefined)
+          }}
+        />
+      ) : null}
+
       {reviewOpen && !atHome && !onlineCode ? (
         <ReviewPanel
           progress={reviewProgress}
           review={review}
-          activePly={shownPly}
+          activePly={review?.moves.some((move) => move.ply === shownPly + 1) ? shownPly + 1 : shownPly}
+          moveCount={snapshot.moves.length}
           onJump={jumpReview}
           onClose={() => {
             setReviewOpen(false)
             setReviewProgress(null)
+            setViewPly(null)
             setResumeTick((value) => value + 1)
           }}
         />

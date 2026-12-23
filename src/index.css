@@ -987,6 +987,90 @@ input[type='range'] {
   min-width: 0;
 }
 
+.piece-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.piece-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #2b241e;
+  color: var(--text);
+}
+
+.piece-choice img {
+  width: 28px;
+  height: 28px;
+}
+
+.piece-choice.is-active {
+  background: var(--brass);
+  color: #24180a;
+  font-weight: 700;
+}
+
+.hint-flag,
+.nickname-form {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.nickname-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.nickname-form input {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #2b241e;
+  color: var(--text);
+  padding: 8px 10px;
+}
+
+.review-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.review-move {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.review-drawer {
+  max-height: 34dvh;
+}
+
+.account-links,
+.saved-games {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.board-sheet,
+.account-panel {
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1103,6 +1187,10 @@ input[type='range'] {
 
   .app-shell.is-online .board-frame {
     width: min(100%, calc(100dvh - 330px));
+  }
+
+  .app-shell.is-review .board-frame {
+    width: min(100%, calc(100dvh - 430px));
   }
 
   .eval-wrap {

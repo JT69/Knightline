@@ -1,13 +1,14 @@
 import { BOTS } from '../data/bots'
 import { clampElo, DEFAULT_ELO } from './difficulty'
-import type { PlayMode, SavedGame, ThemeId, TimeControlId } from '../types'
+import type { PieceSetId, PlayMode, SavedGame, ThemeId, TimeControlId } from '../types'
 import { START_FEN } from '../types'
 
 const STORAGE_KEY = 'knightline-chess-v1'
 
 const MODES: PlayMode[] = ['challenge', 'friendly', 'assisted']
 const TIMES: TimeControlId[] = ['unlimited', '1+0', '3+2', '5+0', '10+0', '15+10']
-const THEMES: ThemeId[] = ['classic', 'walnut', 'slate']
+const THEMES: ThemeId[] = ['classic', 'walnut', 'slate', 'ocean', 'rose', 'forest', 'midnight', 'sand']
+const PIECES: PieceSetId[] = ['classic', 'line', 'bold', 'flat']
 
 function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
   return options.includes(value as T) ? (value as T) : fallback
@@ -43,6 +44,8 @@ export function loadSavedGame(): SavedGame | null {
         timeControl: oneOf(parsed.settings?.timeControl, TIMES, 'unlimited'),
         theme: oneOf(parsed.settings?.theme, THEMES, 'walnut'),
         muted: Boolean(parsed.settings?.muted),
+        pieceSet: oneOf(parsed.settings?.pieceSet, PIECES, 'classic'),
+        keepAwake: parsed.settings?.keepAwake !== false,
       },
       clock: parsed.clock
         ? {

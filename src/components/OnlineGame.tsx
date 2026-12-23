@@ -9,10 +9,16 @@ import { PlayerBar } from './PlayerBar'
 import { PromotionDialog } from './PromotionDialog'
 import { ReviewPanel } from './ReviewPanel'
 import { isPromotionMove, legalTargets, parseUciMove } from '../lib/chessUtils'
+import { saveAccountGame, saveAccountNickname } from '../lib/account'
 import { inviteUrl, loadIdentity, saveOnlineCode } from '../lib/identity'
+import { loadNicknames, saveNickname } from '../lib/nicknames'
+import { loadPlayerId, loadSeatSecret, randomSecret, saveSeatSecret } from '../lib/seatSecret'
+import { nextSelectedSquare } from '../lib/selection'
+import { bindWakeLockVisibility, setWakeLockWanted } from '../lib/wakeLock'
+import { pieceRenderers } from '../data/pieceSets'
+import type { PieceSetId } from '../types'
 import {
   answerDraw,
-  asGame,
   claimSeat,
   createRematch,
   fetchGame,
@@ -27,7 +33,7 @@ import {
   type Seat,
 } from '../lib/online'
 import { replayTo } from '../lib/replay'
-import { classifyMove, scoreToCp, summarize, terminalScore, type ReviewSummary } from '../lib/review'
+import { betterMoveUci, classifyMove, scoreToCp, summarize, terminalScore, type ReviewSummary } from '../lib/review'
 import { playSound, unlockAudio, type SoundKind } from '../lib/sounds'
 import { supabase } from '../lib/supabaseClient'
 import { StockfishEngine, type SearchResult } from '../lib/engine'
@@ -36,6 +42,8 @@ import { START_FEN, type PromotionPiece } from '../types'
 type OnlineGameProps = {
   code: string
   theme: BoardTheme
+  pieceSet: PieceSetId
+  keepAwake: boolean
   muted: boolean
   onHome: () => void
   onOpenCode: (code: string) => void
@@ -50,8 +58,11 @@ function soundFor(chess: Chess, flags: { capture: boolean; castle: boolean; prom
   return 'move'
 }
 
-export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGameProps) {
+export function OnlineGame({ code, theme, pieceSet, keepAwake, muted, onHome, onOpenCode }: OnlineGameProps) {
   const identity = useMemo(() => loadIdentity(), [])
+  const secret = useMemo(() => loadSeatSecret(code, identity.token), [code, identity.token])
+  const playerId = useMemo(() => loadPlayerId(), [])
+  const pieces = useMemo(() => pieceRenderers(pieceSet), [pieceSet])
   const [game, setGame] = useState<ChessGameRow | null>(null)
   const [seat, setSeat] = useState<Seat>('spectator')
   const [error, setError] = useState('')
@@ -63,10 +74,13 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
   const [confirmResign, setConfirmResign] = useState(false)
   const [viewPly, setViewPly] = useState<number | null>(null)
   const [copied, setCopied] = useState('')
+  const [hintArrow, setHintArrow] = useState<{ startSquare: string; endSquare: string; color: string } | null>(null)
+  const [nicknameDraft, setNicknameDraft] = useState('')
   const [reviewOpen, setReviewOpen] = useState(false)
   const [review, setReview] = useState<ReviewSummary | null>(null)
   const [reviewProgress, setReviewProgress] = useState<number | null>(null)
   const gameRef = useRef<ChessGameRow | null>(null)
+  const savedFinish = useRef('')
   const heardMoves = useRef(-1)
   const flagSent = useRef(false)
   const boardRef = useRef<HTMLDivElement | null>(null)
@@ -75,31 +89,45 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
   const applyRow = (next: ChessGameRow | null) => {
     if (!next) return
     setGame((current) => (!current || next.version >= current.version ? next : current))
-    setSeat(seatOf(next, identity.token))
-    const mine = seatOf(next, identity.token)
+    setSeat(seatOf(next))
+    const mine = seatOf(next)
     if (mine !== 'spectator' && (next.status === 'waiting' || next.status === 'active')) saveOnlineCode(next.code)
-    if (next.status === 'finished' || next.status === 'abandoned') saveOnlineCode(null)
+    if (next.status === 'finished' || next.status === 'abandoned') {
+      saveOnlineCode(null)
+      const mine = seatOf(next)
+      if ((mine === 'w' || mine === 'b') && savedFinish.current !== next.code) {
+        savedFinish.current = next.code
+        void saveAccountGame({
+          code: next.code,
+          result: next.result,
+          result_reason: next.result_reason,
+          pgn: next.pgn,
+          opponent_name: mine === 'w' ? next.black_name : next.white_name,
+        }).catch(() => undefined)
+      }
+    }
   }
 
   useEffect(() => {
     let cancelled = false
     const connect = async () => {
       try {
-        const row = await fetchGame(code)
+        const row = await fetchGame(code, secret)
         if (cancelled) return
         if (!row) {
           setError('No game found for that code')
           return
         }
-        const mine = seatOf(row, identity.token)
+        const mine = seatOf(row)
         if (mine === 'spectator' && row.status === 'waiting') {
-          const claimed = await claimSeat(row, identity.token, identity.name)
+          saveSeatSecret(code, secret)
+          const claimed = await claimSeat(row, secret, identity.name, playerId)
           if (cancelled) return
           if (claimed) {
             applyRow(claimed)
             return
           }
-          const fresh = await fetchGame(code)
+          const fresh = await fetchGame(code, secret)
           if (!cancelled) applyRow(fresh ?? row)
           return
         }
@@ -111,17 +139,13 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
     void connect()
 
     const channel = supabase.channel(`room:${code}`, {
-      config: { presence: { key: identity.token } },
+      config: { presence: { key: playerId }, private: false },
     })
     channel
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chess_games', filter: `code=eq.${code}` }, (payload) => {
-        const next = asGame(payload.new)
-        if (next) applyRow(next)
-        else {
-          void fetchGame(code)
-            .then((row) => applyRow(row))
-            .catch(() => undefined)
-        }
+      .on('broadcast', { event: 'state' }, () => {
+        void fetchGame(code, secret)
+          .then((row) => applyRow(row))
+          .catch(() => undefined)
       })
       .on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState()
@@ -132,13 +156,13 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
       .subscribe(async (status) => {
         if (status !== 'SUBSCRIBED') return
         await channel.track({ online: true })
-        const row = await fetchGame(code).catch(() => null)
+        const row = await fetchGame(code, secret).catch(() => null)
         if (!cancelled) applyRow(row)
       })
 
     const refresh = () => {
       if (document.visibilityState === 'hidden') return
-      void fetchGame(code)
+      void fetchGame(code, secret)
         .then((row) => applyRow(row))
         .catch(() => undefined)
     }
@@ -151,17 +175,36 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
       window.removeEventListener('focus', refresh)
       void supabase.removeChannel(channel)
     }
-  }, [code, identity.name, identity.token])
+  }, [code, identity.name, playerId, secret])
 
   useEffect(() => {
     if (!game || game.status !== 'waiting') return
     const id = window.setInterval(() => {
-      void fetchGame(code)
+      void fetchGame(code, secret)
         .then((row) => applyRow(row))
         .catch(() => undefined)
     }, 2000)
     return () => window.clearInterval(id)
-  }, [code, game?.status])
+  }, [code, game?.status, secret])
+
+  useEffect(() => {
+    if (!game || (game.status !== 'waiting' && game.status !== 'active')) return
+    const id = window.setInterval(() => {
+      void fetchGame(code, secret)
+        .then((row) => applyRow(row))
+        .catch(() => undefined)
+    }, 1500)
+    return () => window.clearInterval(id)
+  }, [code, game?.status, secret])
+
+  useEffect(() => bindWakeLockVisibility(), [])
+
+  useEffect(() => {
+    void setWakeLockWanted(keepAwake && game?.status === 'active')
+    return () => {
+      void setWakeLockWanted(false)
+    }
+  }, [game?.status, keepAwake])
 
   useEffect(() => {
     if (!game || game.status !== 'active' || !game.last_move_at) return
@@ -210,7 +253,7 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
     const left = game.turn === 'w' ? clocks.white : clocks.black
     if (left == null || left > 0) return
     flagSent.current = true
-    void flagGame(game, game.turn)
+    void flagGame(game, game.turn, secret)
       .then((next) => {
         if (next) applyRow(next)
         else flagSent.current = false
@@ -264,12 +307,12 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
       const next = await action()
       if (next) applyRow(next)
       else {
-        const fresh = await fetchGame(current.code)
+        const fresh = await fetchGame(current.code, secret)
         applyRow(fresh)
         setError('The board changed. Have another look.')
       }
     } catch (cause) {
-      const fresh = await fetchGame(current.code).catch(() => null)
+      const fresh = await fetchGame(current.code, secret).catch(() => null)
       applyRow(fresh)
       setError(cause instanceof Error ? cause.message : 'Could not update the game')
     } finally {
@@ -302,7 +345,7 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
     )
     setSelected(null)
     setViewPly(null)
-    void run(() => submitMove(current, identity.token, from, to, promotion))
+    void run(() => submitMove(current, secret, from, to, promotion))
     return true
   }
 
@@ -378,6 +421,7 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
         return {
           ply: index + 1,
           san: item.san,
+          uci: item.uci,
           color: item.color,
           label: graded.label,
           cpl: graded.cpl,
@@ -423,13 +467,19 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
 
   const topColor: Color = orientation === 'white' ? 'b' : 'w'
   const bottomColor: Color = orientation === 'white' ? 'w' : 'b'
-  const nameFor = (color: Color) => (color === 'w' ? game.white_name : game.black_name)
+  const nicknames = loadNicknames()
+  const nameFor = (color: Color) => {
+    const raw = color === 'w' ? game.white_name : game.black_name
+    if (seat === color) return raw
+    const key = color === 'w' ? game.white_player_id : game.black_player_id
+    return (key && nicknames[key]) || raw
+  }
   const bar = (color: Color) => {
     const mine = seat === color
     const captures = color === 'w' ? view.captures.byWhite : view.captures.byBlack
     const advantage = color === 'w' ? Math.max(0, view.material) : Math.max(0, -view.material)
     const ms = color === 'w' ? clocks.white : clocks.black
-    const token = color === 'w' ? game.white_token : game.black_token
+    const token = color === 'w' ? game.white_player_id : game.black_player_id
     const presence: 'online' | 'offline' | null =
       mine || !token ? null : present[token] ? 'online' : 'offline'
     return {
@@ -463,16 +513,20 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
                 ? 'Opponent’s move'
                 : 'Waiting for the first move'
 
-  const coach = review?.moves.find((item) => item.ply === shownPly && item.bestUci && (item.label === 'Mistake' || item.label === 'Blunder' || item.label === 'Inaccuracy'))
-  const arrows = coach?.bestUci
-    ? (() => {
-        const parsed = parseUciMove(coach.bestUci)
-        return parsed ? [{ startSquare: parsed.from, endSquare: parsed.to, color: '#5b8def' }] : []
-      })()
-    : []
+  const reviewMove = review?.moves.find((item) => item.ply === (reviewOpen ? shownPly + 1 : shownPly))
+  const better = reviewMove ? betterMoveUci(reviewMove) : null
+  const arrows = [
+    ...(hintArrow && !reviewOpen ? [hintArrow] : []),
+    ...(better
+      ? (() => {
+          const parsed = parseUciMove(better)
+          return parsed ? [{ startSquare: parsed.from, endSquare: parsed.to, color: '#5b8def' }] : []
+        })()
+      : []),
+  ]
 
   return (
-    <main className="layout">
+    <main className={reviewOpen ? 'layout is-review' : 'layout'}>
       <section className="board-column">
         <PlayerBar
           name={top.name}
@@ -498,10 +552,10 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
               ) : (
                 <>
                   <span>Opponent offers a draw</span>
-                  <button type="button" className="primary-button" onClick={() => void run(() => answerDraw(game, identity.token, true))}>
+                  <button type="button" className="primary-button" onClick={() => void run(() => answerDraw(game, secret, true))}>
                     Accept
                   </button>
-                  <button type="button" className="secondary-button" onClick={() => void run(() => answerDraw(game, identity.token, false))}>
+                  <button type="button" className="secondary-button" onClick={() => void run(() => answerDraw(game, secret, false))}>
                     Decline
                   </button>
                 </>
@@ -536,6 +590,7 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
                 animationDurationInMs: 160,
                 squareStyles,
                 arrows,
+                pieces,
                 darkSquareStyle: { backgroundColor: theme.dark },
                 lightSquareStyle: { backgroundColor: theme.light },
                 boardStyle: {
@@ -551,14 +606,21 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
                   return Boolean(piece && piece.color === seat)
                 },
                 onSquareClick: ({ square }) => {
-                  if (!myTurn) return
+                  if (!myTurn || seat === 'spectator') return
                   const target = square as Square
-                  if (selected && destinations.includes(target)) {
-                    move(selected, target)
+                  const piece = new Chess(game.fen).get(target)
+                  const next = nextSelectedSquare({
+                    selected,
+                    target,
+                    destinations,
+                    pieceColor: piece?.color ?? null,
+                    playerColor: seat,
+                  })
+                  if (next.moveTo && selected) {
+                    move(selected, next.moveTo)
                     return
                   }
-                  const piece = new Chess(game.fen).get(target)
-                  setSelected(piece && piece.color === seat ? target : null)
+                  setSelected(next.selected)
                 },
                 onPieceDrop: ({ sourceSquare, targetSquare }) => {
                   if (!targetSquare) return false
@@ -588,11 +650,30 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
               Share
             </button>
           ) : null}
+          {game.allow_hints && game.status === 'active' && seat !== 'spectator' ? (
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={!myTurn}
+              onClick={() => {
+                const engine = new StockfishEngine()
+                void engine.ready().then(async () => {
+                  const best = await engine.bestMove(game.fen, 12, 400)
+                  engine.terminate()
+                  if (!best?.uci) return
+                  const parsed = parseUciMove(best.uci)
+                  if (parsed) setHintArrow({ startSquare: parsed.from, endSquare: parsed.to, color: '#e0b33a' })
+                })
+              }}
+            >
+              Hint
+            </button>
+          ) : null}
           {game.status === 'active' && seat !== 'spectator' ? (
             <button
               type="button"
               className="secondary-button"
-              onClick={() => void run(() => offerDraw(game, identity.token))}
+              onClick={() => void run(() => offerDraw(game, secret))}
               disabled={Boolean(game.draw_offer_by) || sending}
             >
               Draw
@@ -613,7 +694,9 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
                   return
                 }
                 void run(async () => {
-                  const next = await createRematch(game, identity.token, identity.name)
+                  const nextSecret = randomSecret()
+                  const next = await createRematch(game, secret, identity.name, playerId, nextSecret)
+                  if (next) saveSeatSecret(next.code, nextSecret)
                   if (next) onOpenCode(next.code)
                   return game
                 })
@@ -624,7 +707,15 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
             </button>
           ) : null}
           {finished ? (
-            <button type="button" className="secondary-button" onClick={() => setReviewOpen(true)} disabled={sans.length === 0}>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                setReviewOpen(true)
+                if (sans.length > 0) setViewPly(sans.length - 1)
+              }}
+              disabled={sans.length === 0}
+            >
               Review
             </button>
           ) : null}
@@ -646,6 +737,31 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
         <p className="opening-name">{opening ?? (waiting ? game.time_control_label : 'Starting position')}</p>
         <MoveHistory moves={sans} labels={review ? review.moves.map((item) => item.label) : sans.map(() => null)} activePly={shownPly} onSelect={jump} />
         {seat === 'spectator' ? <p className="home-note">You are watching this game.</p> : null}
+        <p className="hint-flag">{game.allow_hints ? 'Hints are on for this game' : 'Hints are off for this game'}</p>
+        {seat !== 'spectator' && (seat === 'w' ? game.black_player_id : game.white_player_id) ? (
+          <form
+            className="nickname-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const opponent = seat === 'w' ? 'b' : 'w'
+              const key = opponent === 'w' ? game.white_player_id : game.black_player_id
+              if (!key) return
+              saveNickname(key, nicknameDraft)
+              void saveAccountNickname(key, nicknameDraft).catch(() => undefined)
+              setNicknameDraft('')
+              setGame({ ...game })
+            }}
+          >
+            <input
+              value={nicknameDraft}
+              maxLength={24}
+              placeholder="Private opponent nickname"
+              aria-label="Private opponent nickname"
+              onChange={(event) => setNicknameDraft(event.target.value)}
+            />
+            <button type="submit" className="secondary-button">Save name</button>
+          </form>
+        ) : null}
       </aside>
       {pending && seat !== 'spectator' ? (
         <PromotionDialog
@@ -672,7 +788,7 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
                 onClick={() => {
                   setConfirmResign(false)
                   playSound('end', muted)
-                  void run(() => resignGame(game, identity.token))
+                  void run(() => resignGame(game, secret))
                 }}
               >
                 Resign
@@ -685,11 +801,13 @@ export function OnlineGame({ code, theme, muted, onHome, onOpenCode }: OnlineGam
         <ReviewPanel
           progress={reviewProgress}
           review={review}
-          activePly={shownPly}
-          onJump={jump}
+          activePly={reviewOpen && shownPly < sans.length ? shownPly + 1 : shownPly}
+          moveCount={sans.length}
+          onJump={(ply) => jump(Math.max(0, ply - 1))}
           onClose={() => {
             setReviewOpen(false)
             setReviewProgress(null)
+            setViewPly(null)
           }}
         />
       ) : null}

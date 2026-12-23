@@ -1,6 +1,6 @@
 import { Chess, type Color } from 'chess.js'
 import { timeControlById } from '../data/timeControls'
-import { START_FEN, type TimeControlId } from '../types'
+import type { TimeControlId } from '../types'
 import { opposite } from './chessUtils'
 import { supabase } from './supabaseClient'
 
@@ -31,10 +31,12 @@ export type ChessGameRow = {
   white_time_ms: number | null
   black_time_ms: number | null
   last_move_at: string | null
-  white_token: string | null
-  black_token: string | null
   white_name: string
   black_name: string
+  white_player_id: string | null
+  black_player_id: string | null
+  allow_hints: boolean
+  seat: Seat
   creator_color_pref: 'w' | 'b' | 'random'
   result: OnlineResult | null
   result_reason: string | null
@@ -52,10 +54,8 @@ export function randomRoomCode(): string {
   return Array.from(bytes, (byte) => CODE_CHARS[byte % CODE_CHARS.length]).join('')
 }
 
-export function seatOf(game: ChessGameRow, token: string): Seat {
-  if (game.white_token && game.white_token === token) return 'w'
-  if (game.black_token && game.black_token === token) return 'b'
-  return 'spectator'
+export function seatOf(game: ChessGameRow, _secret?: string): Seat {
+  return game.seat === 'w' || game.seat === 'b' ? game.seat : 'spectator'
 }
 
 export function displayName(name: string, fallback: string): string {
@@ -101,10 +101,12 @@ export function asGame(value: unknown): ChessGameRow | null {
     white_time_ms: typeof row.white_time_ms === 'number' ? row.white_time_ms : null,
     black_time_ms: typeof row.black_time_ms === 'number' ? row.black_time_ms : null,
     last_move_at: typeof row.last_move_at === 'string' ? row.last_move_at : null,
-    white_token: typeof row.white_token === 'string' ? row.white_token : null,
-    black_token: typeof row.black_token === 'string' ? row.black_token : null,
     white_name: typeof row.white_name === 'string' ? row.white_name : 'White',
     black_name: typeof row.black_name === 'string' ? row.black_name : 'Black',
+    white_player_id: typeof row.white_player_id === 'string' ? row.white_player_id : null,
+    black_player_id: typeof row.black_player_id === 'string' ? row.black_player_id : null,
+    allow_hints: row.allow_hints === true,
+    seat: row.seat === 'w' || row.seat === 'b' ? row.seat : 'spectator',
     creator_color_pref:
       row.creator_color_pref === 'w' || row.creator_color_pref === 'b' ? row.creator_color_pref : 'random',
     result: row.result === '1-0' || row.result === '0-1' || row.result === '1/2-1/2' ? row.result : null,
@@ -117,80 +119,76 @@ export function asGame(value: unknown): ChessGameRow | null {
   }
 }
 
-export async function fetchGame(code: string): Promise<ChessGameRow | null> {
-  const { data, error } = await supabase.from('chess_games').select('*').eq('code', code).maybeSingle()
+export async function fetchGame(code: string, secret?: string | null): Promise<ChessGameRow | null> {
+  const { data, error } = await supabase.rpc('get_chess_game', {
+    p_code: code,
+    p_secret: secret ?? null,
+  })
   if (error) throw error
   return asGame(data)
 }
 
-async function writeGame(game: ChessGameRow, patch: Record<string, unknown>): Promise<ChessGameRow | null> {
-  const { data, error } = await supabase
-    .from('chess_games')
-    .update({ ...patch, version: game.version + 1, updated_at: new Date().toISOString() })
-    .eq('id', game.id)
-    .eq('version', game.version)
-    .select('*')
-    .maybeSingle()
+async function writeGame(game: ChessGameRow, secret: string, patch: Record<string, unknown>): Promise<ChessGameRow | null> {
+  const { data, error } = await supabase.rpc('update_chess_game', {
+    p_code: game.code,
+    p_secret: secret,
+    p_version: game.version,
+    p_patch: patch,
+  })
   if (error) throw error
   return asGame(data)
 }
 
 export async function createOnlineGame(input: {
   name: string
-  token: string
+  secret: string
+  playerId: string
   timeControl: TimeControlId
   side: 'w' | 'b' | 'random'
+  allowHints: boolean
 }): Promise<ChessGameRow> {
   const control = timeControlById(input.timeControl)
   const limited = control.id !== 'unlimited'
-  const seat: Color = input.side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : input.side
-  const name = displayName(input.name, seat === 'w' ? 'White' : 'Black')
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = randomRoomCode()
-    const { data, error } = await supabase
-      .from('chess_games')
-      .insert({
-        code,
-        status: 'waiting',
-        fen: START_FEN,
-        pgn: '',
-        moves: [],
-        turn: 'w',
-        time_control_label: control.label,
-        initial_ms: limited ? control.initialMs : null,
-        increment_ms: limited ? control.incrementMs : 0,
-        white_time_ms: limited ? control.initialMs : null,
-        black_time_ms: limited ? control.initialMs : null,
-        white_token: seat === 'w' ? input.token : null,
-        black_token: seat === 'b' ? input.token : null,
-        white_name: seat === 'w' ? name : 'White',
-        black_name: seat === 'b' ? name : 'Black',
-        creator_color_pref: input.side,
-      })
-      .select('*')
-      .single()
+    const { data, error } = await supabase.rpc('create_chess_game', {
+      p_code: code,
+      p_secret: input.secret,
+      p_player_id: input.playerId,
+      p_name: input.name,
+      p_side: input.side,
+      p_time_label: control.label,
+      p_initial_ms: limited ? control.initialMs : null,
+      p_increment_ms: limited ? control.incrementMs : 0,
+      p_allow_hints: input.allowHints,
+    })
     if (!error) {
       const game = asGame(data)
       if (!game) throw new Error('Game could not be created')
       return game
     }
-    if (error.code !== '23505') throw error
+    if (error.code !== '23505' && !error.message.includes('duplicate')) throw error
   }
   throw new Error('Could not create a room code')
 }
 
-export async function claimSeat(game: ChessGameRow, token: string, name: string): Promise<ChessGameRow | null> {
-  if (seatOf(game, token) !== 'spectator') return game
+export async function claimSeat(
+  game: ChessGameRow,
+  secret: string,
+  name: string,
+  playerId: string,
+): Promise<ChessGameRow | null> {
+  if (game.seat === 'w' || game.seat === 'b') return game
   if (game.status !== 'waiting') return game
-  const open: Color | null = !game.white_token ? 'w' : !game.black_token ? 'b' : null
-  if (!open) return game
-  const otherFilled = open === 'w' ? Boolean(game.black_token) : Boolean(game.white_token)
-  const label = displayName(name, open === 'w' ? 'White' : 'Black')
-  return writeGame(game, {
-    ...(open === 'w' ? { white_token: token, white_name: label } : { black_token: token, black_name: label }),
-    ...(otherFilled ? { status: 'active' } : {}),
+  const { data, error } = await supabase.rpc('claim_chess_seat', {
+    p_code: game.code,
+    p_secret: secret,
+    p_player_id: playerId,
+    p_name: name,
   })
+  if (error) throw error
+  return asGame(data)
 }
 
 function opponentCanMate(game: Chess, flagged: Color): boolean {
@@ -267,7 +265,7 @@ export async function submitMove(
   const mover = chess.turn()
   const now = Date.now()
   const clocks = timedPatch(game, mover, now)
-  if (clocks === 'flag') return flagGame(game, mover)
+  if (clocks === 'flag') return flagGame(game, mover, token)
   let played
   try {
     played = chess.move({ from, to, promotion })
@@ -283,7 +281,7 @@ export async function submitMove(
     playedAt: new Date(now).toISOString(),
   }
   const finished = finishFromChess(chess)
-  return writeGame(game, {
+  return writeGame(game, token, {
     fen: chess.fen(),
     pgn: chess.pgn(),
     moves: [...game.moves, record],
@@ -296,11 +294,11 @@ export async function submitMove(
   })
 }
 
-export async function flagGame(game: ChessGameRow, flagged: Color): Promise<ChessGameRow | null> {
+export async function flagGame(game: ChessGameRow, flagged: Color, secret: string): Promise<ChessGameRow | null> {
   if (game.status !== 'active') return game
   const chess = new Chess(game.fen)
   const draw = !opponentCanMate(chess, flagged)
-  return writeGame(game, {
+  return writeGame(game, secret, {
     status: 'finished',
     result: draw ? '1/2-1/2' : flagged === 'w' ? '0-1' : '1-0',
     result_reason: draw ? 'insufficient_material' : 'timeout',
@@ -313,7 +311,7 @@ export async function flagGame(game: ChessGameRow, flagged: Color): Promise<Ches
 export async function resignGame(game: ChessGameRow, token: string): Promise<ChessGameRow | null> {
   const seat = seatOf(game, token)
   if (seat === 'spectator' || (game.status !== 'active' && game.status !== 'waiting')) return game
-  return writeGame(game, {
+  return writeGame(game, token, {
     status: 'finished',
     result: seat === 'w' ? '0-1' : '1-0',
     result_reason: 'resign',
@@ -324,7 +322,7 @@ export async function resignGame(game: ChessGameRow, token: string): Promise<Che
 export async function offerDraw(game: ChessGameRow, token: string): Promise<ChessGameRow | null> {
   const seat = seatOf(game, token)
   if (seat === 'spectator' || game.status !== 'active') return game
-  return writeGame(game, { draw_offer_by: seat })
+  return writeGame(game, token, { draw_offer_by: seat })
 }
 
 export async function answerDraw(game: ChessGameRow, token: string, accept: boolean): Promise<ChessGameRow | null> {
@@ -332,8 +330,8 @@ export async function answerDraw(game: ChessGameRow, token: string, accept: bool
   if (seat === 'spectator' || game.status !== 'active' || !game.draw_offer_by || game.draw_offer_by === seat) {
     return game
   }
-  if (!accept) return writeGame(game, { draw_offer_by: null })
-  return writeGame(game, {
+  if (!accept) return writeGame(game, token, { draw_offer_by: null })
+  return writeGame(game, token, {
     status: 'finished',
     result: '1/2-1/2',
     result_reason: 'draw_agreement',
@@ -341,9 +339,15 @@ export async function answerDraw(game: ChessGameRow, token: string, accept: bool
   })
 }
 
-export async function createRematch(game: ChessGameRow, token: string, name: string): Promise<ChessGameRow | null> {
-  if (game.rematch_code) return fetchGame(game.rematch_code)
-  const seat = seatOf(game, token)
+export async function createRematch(
+  game: ChessGameRow,
+  secret: string,
+  name: string,
+  playerId: string,
+  nextSecret: string,
+): Promise<ChessGameRow | null> {
+  if (game.rematch_code) return fetchGame(game.rematch_code, nextSecret)
+  const seat = seatOf(game)
   if (seat === 'spectator') return null
   const swapped: Color = seat === 'w' ? 'b' : 'w'
   const control = timeControlById(
@@ -353,14 +357,16 @@ export async function createRematch(game: ChessGameRow, token: string, name: str
   )
   const created = await createOnlineGame({
     name,
-    token,
+    secret: nextSecret,
+    playerId,
     timeControl: control.id,
     side: swapped,
+    allowHints: game.allow_hints,
   })
-  const linked = await writeGame(game, { rematch_code: created.code })
+  const linked = await writeGame(game, secret, { rematch_code: created.code })
   if (!linked) {
-    const fresh = await fetchGame(game.code)
-    if (fresh?.rematch_code) return fetchGame(fresh.rematch_code)
+    const fresh = await fetchGame(game.code, secret)
+    if (fresh?.rematch_code) return fetchGame(fresh.rematch_code, nextSecret)
     return created
   }
   return created
