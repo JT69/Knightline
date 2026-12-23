@@ -14,6 +14,7 @@ export type LiveAdjustments = {
   muted: boolean
   pieceSet: import('../types').PieceSetId
   keepAwake: boolean
+  boardView: import('../types').BoardViewId
 }
 
 export type MatchSetup = {
@@ -117,6 +118,23 @@ export function HomeScreen({
           </label>
         ) : null}
         <h3>Board</h3>
+        <div className="view-row" role="group" aria-label="Board view">
+          <button
+            type="button"
+            className={live.boardView === '3d' ? 'view-choice is-active' : 'view-choice'}
+            onClick={() => onLiveChange({ ...live, boardView: '3d' })}
+          >
+            3D Day Marble
+          </button>
+          <button
+            type="button"
+            className={live.boardView === 'flat' ? 'view-choice is-active' : 'view-choice'}
+            onClick={() => onLiveChange({ ...live, boardView: 'flat' })}
+          >
+            Flat board
+          </button>
+        </div>
+        <h3>Board style</h3>
         <div className="theme-row">
           {THEMES.map((theme) => (
             <button

@@ -261,6 +261,130 @@ h1 {
   filter: drop-shadow(0 0 0.7px rgba(28, 18, 10, 0.9)) drop-shadow(0 0 1.1px rgba(255, 248, 236, 0.85));
 }
 
+.play-board,
+.board-flat {
+  width: 100%;
+  height: 100%;
+}
+
+.play-board {
+  position: relative;
+}
+
+.board-flat.is-hidden {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.board-frame:has(.play-board.is-3d) {
+  aspect-ratio: auto;
+  height: auto;
+  overflow: visible;
+}
+
+.play-board .marble-board {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.play-board.is-3d .marble-board {
+  position: relative;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.marble-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.52;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #1c1814;
+}
+
+.marble-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.marble-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.marble-tools button,
+.view-choice {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--bg-card);
+  color: inherit;
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.marble-tools button.is-active,
+.view-choice.is-active {
+  background: #e7d3a1;
+  color: #1b160f;
+  border-color: transparent;
+}
+
+.view-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.board-keyboard {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  aspect-ratio: 1.52;
+  display: grid;
+  grid-template-rows: repeat(8, 1fr);
+  pointer-events: none;
+}
+
+.board-keyboard-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+}
+
+.board-keyboard button {
+  opacity: 0;
+  pointer-events: none;
+  border: 0;
+  background: transparent;
+}
+
+.board-keyboard button:focus {
+  opacity: 1;
+  outline: 2px solid #ffe7a8;
+  outline-offset: -2px;
+}
+
+.board-fallback {
+  margin: 6px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
 .eval-wrap {
   display: flex;
   flex-direction: column;
@@ -1204,6 +1328,13 @@ input[type='range'] {
 
   .app-shell.is-review .board-frame {
     width: min(100%, calc(100dvh - 430px));
+  }
+
+  .board-frame:has(.play-board.is-3d),
+  .app-shell.has-eval .board-frame:has(.play-board.is-3d),
+  .app-shell.is-online .board-frame:has(.play-board.is-3d),
+  .app-shell.is-review .board-frame:has(.play-board.is-3d) {
+    width: 100%;
   }
 
   .eval-wrap {

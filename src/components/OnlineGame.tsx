@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Color, type Square } from 'chess.js'
-import { Chessboard } from 'react-chessboard'
+import { PlayBoard } from './PlayBoard'
 import { detectOpening } from '../data/openings'
 import { isBookLine } from '../data/openings'
 import type { BoardTheme } from '../data/themes'
@@ -15,9 +15,7 @@ import { loadNicknames, saveNickname } from '../lib/nicknames'
 import { loadPlayerId, loadSeatSecret, randomSecret, saveSeatSecret } from '../lib/seatSecret'
 import { nextSelectedSquare } from '../lib/selection'
 import { bindWakeLockVisibility, setWakeLockWanted } from '../lib/wakeLock'
-import { pieceRenderers } from '../data/pieceSets'
-import { buildSquareStyles, notationStyles } from '../lib/boardLook'
-import type { PieceSetId } from '../types'
+import type { BoardViewId, PieceSetId } from '../types'
 import {
   answerDraw,
   claimSeat,
@@ -44,6 +42,7 @@ type OnlineGameProps = {
   code: string
   theme: BoardTheme
   pieceSet: PieceSetId
+  boardView: BoardViewId
   keepAwake: boolean
   muted: boolean
   onHome: () => void
@@ -59,11 +58,10 @@ function soundFor(chess: Chess, flags: { capture: boolean; castle: boolean; prom
   return 'move'
 }
 
-export function OnlineGame({ code, theme, pieceSet, keepAwake, muted, onHome, onOpenCode }: OnlineGameProps) {
+export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted, onHome, onOpenCode }: OnlineGameProps) {
   const identity = useMemo(() => loadIdentity(), [])
   const secret = useMemo(() => loadSeatSecret(code, identity.token), [code, identity.token])
   const playerId = useMemo(() => loadPlayerId(), [])
-  const pieces = useMemo(() => pieceRenderers(pieceSet), [pieceSet])
   const [game, setGame] = useState<ChessGameRow | null>(null)
   const [seat, setSeat] = useState<Seat>('spectator')
   const [error, setError] = useState('')
@@ -274,17 +272,6 @@ export function OnlineGame({ code, theme, pieceSet, keepAwake, muted, onHome, on
   const myTurn = Boolean(game && seat !== 'spectator' && game.status === 'active' && game.turn === seat && !viewing && !sending)
   const destinations = selected && game && myTurn ? legalTargets(new Chess(view?.fen ?? game.fen), selected) : []
   const opening = detectOpening(sans.slice(0, shownPly))
-
-  const squareStyles = useMemo(() => {
-    if (!view) return {}
-    return buildSquareStyles(theme, {
-      lastMove: view.lastMove,
-      selected: selected && myTurn ? selected : null,
-      destinations: myTurn ? destinations : [],
-      occupied: view.occupied,
-      checkSquare: view.kingSquare && view.inCheck ? view.kingSquare : null,
-    })
-  }, [destinations, myTurn, selected, theme, view])
 
   const run = async (action: () => Promise<ChessGameRow | null>) => {
     const current = gameRef.current
@@ -566,56 +553,44 @@ export function OnlineGame({ code, theme, pieceSet, keepAwake, muted, onHome, on
             </div>
           ) : null}
           <div className="board-frame" ref={boardRef} onPointerDown={() => unlockAudio()}>
-            <Chessboard
-              options={{
-                id: 'knightline-online',
-                position: view.fen,
-                boardOrientation: orientation,
-                allowDragging: myTurn,
-                allowDragOffBoard: false,
-                allowDrawingArrows: false,
-                dragActivationDistance: 10,
-                animationDurationInMs: 160,
-                squareStyles,
-                arrows,
-                pieces,
-                darkSquareStyle: { backgroundColor: theme.dark },
-                lightSquareStyle: { backgroundColor: theme.light },
-                ...notationStyles(theme),
-                boardStyle: {
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: '10px',
-                  overflow: 'hidden',
-                  touchAction: 'none',
-                },
-                canDragPiece: ({ square }) => {
-                  if (!myTurn || !square) return false
-                  const piece = new Chess(game.fen).get(square as Square)
-                  return Boolean(piece && piece.color === seat)
-                },
-                onSquareClick: ({ square }) => {
-                  if (!myTurn || seat === 'spectator') return
-                  const target = square as Square
-                  const piece = new Chess(game.fen).get(target)
-                  const next = nextSelectedSquare({
-                    selected,
-                    target,
-                    destinations,
-                    pieceColor: piece?.color ?? null,
-                    playerColor: seat,
-                  })
-                  if (next.moveTo && selected) {
-                    move(selected, next.moveTo)
-                    return
-                  }
-                  setSelected(next.selected)
-                },
-                onPieceDrop: ({ sourceSquare, targetSquare }) => {
-                  if (!targetSquare) return false
-                  return move(sourceSquare as Square, targetSquare as Square)
-                },
+            <PlayBoard
+              key={boardView}
+              id="knightline-online"
+              boardView={boardView}
+              fen={view.fen}
+              orientation={orientation}
+              theme={theme}
+              pieceSet={pieceSet}
+              selected={selected && myTurn ? selected : null}
+              destinations={myTurn ? destinations : []}
+              occupied={view.occupied}
+              lastMove={view.lastMove}
+              checkSquare={view.kingSquare && view.inCheck ? view.kingSquare : null}
+              arrows={arrows}
+              allowDragging={myTurn}
+              canDragPiece={(square) => {
+                if (!myTurn || !square) return false
+                const piece = new Chess(game.fen).get(square as Square)
+                return Boolean(piece && piece.color === seat)
               }}
+              onSquare={(square) => {
+                if (!myTurn || seat === 'spectator') return
+                const target = square as Square
+                const piece = new Chess(game.fen).get(target)
+                const next = nextSelectedSquare({
+                  selected,
+                  target,
+                  destinations,
+                  pieceColor: piece?.color ?? null,
+                  playerColor: seat,
+                })
+                if (next.moveTo && selected) {
+                  move(selected, next.moveTo)
+                  return
+                }
+                setSelected(next.selected)
+              }}
+              onDrop={(from, to) => move(from as Square, to as Square)}
             />
           </div>
         </div>

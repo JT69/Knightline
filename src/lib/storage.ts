@@ -2,6 +2,7 @@ import { BOTS } from '../data/bots'
 import { PIECE_SETS } from '../data/pieceSets'
 import { THEMES } from '../data/themes'
 import { clampElo, DEFAULT_ELO } from './difficulty'
+import { parseBoardView } from './boardView'
 import type { PieceSetId, PlayMode, SavedGame, ThemeId, TimeControlId } from '../types'
 import { START_FEN } from '../types'
 
@@ -48,6 +49,7 @@ export function loadSavedGame(): SavedGame | null {
         muted: Boolean(parsed.settings?.muted),
         pieceSet: oneOf(parsed.settings?.pieceSet, PIECE_IDS, 'classic'),
         keepAwake: parsed.settings?.keepAwake !== false,
+        boardView: parseBoardView(parsed.settings?.boardView),
       },
       clock: parsed.clock
         ? {

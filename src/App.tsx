@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Color, type Move, type Square } from 'chess.js'
-import { Chessboard } from 'react-chessboard'
+import { PlayBoard } from './components/PlayBoard'
 import { botById } from './data/bots'
 import { detectOpening, isBookLine } from './data/openings'
 import { themeById } from './data/themes'
-import { buildSquareStyles, notationStyles } from './lib/boardLook'
 import { timeControlById } from './data/timeControls'
 import { EvalBar } from './components/EvalBar'
 import { ImportExportModal } from './components/ImportExportModal'
@@ -17,7 +16,6 @@ import { HomeScreen, type LiveAdjustments, type MatchSetup } from './components/
 import { OnlineGame } from './components/OnlineGame'
 import { OnlineLobby } from './components/OnlineLobby'
 import { ReviewPanel } from './components/ReviewPanel'
-import { pieceRenderers } from './data/pieceSets'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
 import { nextSelectedSquare } from './lib/selection'
 import { bindWakeLockVisibility, setWakeLockWanted } from './lib/wakeLock'
@@ -77,6 +75,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   muted: false,
   pieceSet: 'classic',
   keepAwake: true,
+  boardView: '3d',
 }
 
 type BoardArrow = { startSquare: string; endSquare: string; color: string }
@@ -111,6 +110,7 @@ function liveFrom(settings: GameSettings): LiveAdjustments {
     muted: settings.muted,
     pieceSet: settings.pieceSet,
     keepAwake: settings.keepAwake,
+    boardView: settings.boardView,
   }
 }
 
@@ -806,18 +806,6 @@ export default function App() {
     [applyMove, boardOccupied, destinations, playerColor, playerTurn, selectSquare, selected],
   )
 
-  const squareStyles = useMemo(
-    () =>
-      buildSquareStyles(theme, {
-        lastMove: boardLast,
-        selected: selected && live ? selected : null,
-        destinations: live ? destinations : [],
-        occupied: boardOccupied,
-        checkSquare: boardKing && boardCheck ? boardKing : null,
-      }),
-    [boardCheck, boardKing, boardLast, boardOccupied, destinations, live, selected, theme],
-  )
-
   const arrows = useMemo(() => {
     const next: BoardArrow[] = []
     if (hintArrow && live) next.push(hintArrow)
@@ -869,6 +857,7 @@ export default function App() {
       muted: liveDraft.muted,
       pieceSet: liveDraft.pieceSet,
       keepAwake: liveDraft.keepAwake,
+      boardView: liveDraft.boardView,
     }
     gameRef.current = new Chess()
     startFenRef.current = START_FEN
@@ -962,6 +951,7 @@ export default function App() {
       muted: liveDraft.muted,
       pieceSet: liveDraft.pieceSet,
       keepAwake: liveDraft.keepAwake,
+      boardView: liveDraft.boardView,
     }
     settingsRef.current = settingsNext
     setSettings(settingsNext)
@@ -1230,6 +1220,7 @@ export default function App() {
           code={onlineCode}
           theme={theme}
           pieceSet={settings.pieceSet}
+          boardView={settings.boardView}
           keepAwake={settings.keepAwake}
           muted={settings.muted}
           onHome={leaveOnline}
@@ -1261,41 +1252,28 @@ export default function App() {
               ref={boardFrameRef}
               onPointerDown={() => unlockAudio()}
             >
-              <Chessboard
-                options={{
-                  id: 'knightline-board',
-                  pieces: pieceRenderers(settings.pieceSet),
-                  position: boardFen,
-                  boardOrientation: settings.orientation,
-                  allowDragging: playerTurn,
-                  allowDragOffBoard: false,
-                  allowDrawingArrows: false,
-                  dragActivationDistance: 10,
-                  animationDurationInMs: 180,
-                  squareStyles,
-                  arrows,
-                  darkSquareStyle: { backgroundColor: theme.dark },
-                  lightSquareStyle: { backgroundColor: theme.light },
-                  ...notationStyles(theme),
-                  boardStyle: {
-                    width: '100%',
-                    height: '100%',
-                    borderRadius: '10px',
-                    overflow: 'hidden',
-                    boxShadow: '0 18px 40px rgba(0, 0, 0, 0.35)',
-                    touchAction: 'none',
-                  },
-                  canDragPiece: ({ square }) => {
-                    if (!playerTurn || !square) return false
-                    const piece = gameRef.current.get(square as Square)
-                    return Boolean(piece && piece.color === playerColor)
-                  },
-                  onSquareClick,
-                  onPieceDrop: ({ sourceSquare, targetSquare }) => {
-                    if (!targetSquare) return false
-                    return applyMove(sourceSquare as Square, targetSquare as Square)
-                  },
+              <PlayBoard
+                key={settings.boardView}
+                id="knightline-board"
+                boardView={settings.boardView}
+                fen={boardFen}
+                orientation={settings.orientation}
+                theme={theme}
+                pieceSet={settings.pieceSet}
+                selected={selected && live ? selected : null}
+                destinations={live ? destinations : []}
+                occupied={boardOccupied}
+                lastMove={boardLast}
+                checkSquare={boardKing && boardCheck ? boardKing : null}
+                arrows={arrows}
+                allowDragging={playerTurn}
+                canDragPiece={(square) => {
+                  if (!playerTurn || !square) return false
+                  const piece = gameRef.current.get(square as Square)
+                  return Boolean(piece && piece.color === playerColor)
                 }}
+                onSquare={(square) => onSquareClick({ square })}
+                onDrop={(from, to) => applyMove(from as Square, to as Square)}
               />
             </div>
           </div>
@@ -1441,9 +1419,11 @@ export default function App() {
         <BoardSheet
           theme={settings.theme}
           pieceSet={settings.pieceSet}
+          boardView={settings.boardView}
           keepAwake={settings.keepAwake}
           onTheme={(theme) => setSettings((current) => ({ ...current, theme }))}
           onPieceSet={(pieceSet) => setSettings((current) => ({ ...current, pieceSet }))}
+          onBoardView={(boardView) => setSettings((current) => ({ ...current, boardView }))}
           onKeepAwake={(keepAwake) => setSettings((current) => ({ ...current, keepAwake }))}
           onClose={() => setBoardOpen(false)}
         />

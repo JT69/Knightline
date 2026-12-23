@@ -1,0 +1,25 @@
+Knightline Day Marble assets
+
+These files are hosted with the game. Nothing is loaded from Poly Haven or ambientCG while you play.
+
+Chess set model
+- Asset: Chess Set
+- Author: Riley Queen
+- Source: https://polyhaven.com/a/chess_set
+- Licence: CC0 1.0, https://polyhaven.com/license
+- Use: Staunton piece meshes. The original board and piece textures are not used.
+
+Lighting
+- Qwantani Noon (Pure Sky)
+- Photography: Greg Zaal
+- Processing: Jarod Guest
+- Source: https://polyhaven.com/a/qwantani_noon_puresky
+- Licence: CC0 1.0, https://polyhaven.com/license
+
+Marble maps, ambientCG, CC0, https://docs.ambientcg.com/license/
+- Marble 004, bright white marble, https://ambientcg.com/view?id=Marble004
+- Marble 016, black marble with pale veins, https://ambientcg.com/view?id=Marble016
+- The maps were recompressed for the game download. ambientCG assets are CC0 and do not require attribution. Credits are included here.
+
+Original work
+- Board layout, stone frame, camera, lighting setup, and the 3D board controls were made for Knightline.
