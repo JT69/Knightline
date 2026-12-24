@@ -432,26 +432,27 @@ function crystalBoard(): LookBoard {
     showLip: false,
     paint(ctx, size, marks) {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
-        // Close glass values. The frost mask lives in alpha, so the squares can
-        // stay readable without painting a black-and-white checker.
-        squareCtx.fillStyle = dark ? '#9aa0a2' : '#b7b9b6'
+        // Nearly the same glass value on both faces. The frost mask lives in
+        // alpha, so the squares stay readable from frost and smoke rather than
+        // from a painted checker.
+        squareCtx.fillStyle = dark ? '#a7abad' : '#b0b3b1'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
-          frost.addColorStop(0, 'rgba(228,230,228,0.10)')
-          frost.addColorStop(1, 'rgba(168,172,170,0.05)')
+          frost.addColorStop(0, 'rgba(228,230,228,0.08)')
+          frost.addColorStop(1, 'rgba(176,180,178,0.04)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.fillStyle = 'rgba(220,222,220,0.12)'
+          squareCtx.fillStyle = 'rgba(220,222,220,0.10)'
           for (let i = 0; i < 70; i++) {
             const px = x + ((i * 73 + 19) % Math.max(8, cell - 4))
             const py = y + ((i * 47 + 11) % Math.max(8, cell - 4))
             squareCtx.fillRect(px, py, 1.1, 1.1)
           }
         }
-        // A cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = 'rgba(72,76,78,0.28)'
-        squareCtx.lineWidth = 1.4
+        // A faint cut line between squares, like a polished glass joint.
+        squareCtx.strokeStyle = 'rgba(78,82,84,0.16)'
+        squareCtx.lineWidth = 1.1
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
         const pixels = squareCtx.getImageData(x, y, cell, cell)
         // 240, not 0. A fully transparent canvas pixel comes back as black.
