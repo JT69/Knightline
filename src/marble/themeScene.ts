@@ -449,6 +449,7 @@ function crystalBoard(): LookBoard {
     showFrame: false,
     showLip: false,
     paint(ctx, size, marks) {
+      // Both faces are the same grey glass, so every glyph uses the dark ink.
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, _dark) => {
         // One glass value on both faces. Frost is a surface treatment in the
         // shader, not a lighter paint, so the slab does not turn back into a checker.
@@ -458,7 +459,7 @@ function crystalBoard(): LookBoard {
         squareCtx.strokeStyle = 'rgba(70,76,78,0.18)'
         squareCtx.lineWidth = 1
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
-      }, '#101214', '#f7f8f7')
+      }, '#101214', '#101214')
     },
   })
   addGlassBody(board.group, glass, lip)
