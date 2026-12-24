@@ -51,11 +51,11 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
   const worldThickness = dark ? 0.48 : 0.32
   const material = new THREE.MeshPhysicalMaterial({
     // Smoke stays grey glass, not black plastic. Clear stays colourless.
-    color: dark ? 0x3c4042 : 0xffffff,
+    color: dark ? 0x4c5052 : 0xffffff,
     metalness: 0,
     roughness: high ? 0.0 : 0.012,
     // Open enough that the board and the opposing pieces stay visible through the glass.
-    transmission: high ? (dark ? 0.8 : 0.98) : dark ? 0.66 : 0.94,
+    transmission: high ? (dark ? 0.88 : 0.98) : dark ? 0.74 : 0.94,
     thickness: worldThickness / MODEL_SCALE,
     ior: dark ? 1.72 : 1.8,
     dispersion: high ? (dark ? 0.1 : 0.28) : 0,
@@ -64,8 +64,8 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
     envMapIntensity: dark ? 2.9 : 2.7,
     clearcoat: 1,
     clearcoatRoughness: high ? 0.0 : 0.02,
-    attenuationColor: new THREE.Color(dark ? 0x2a2e30 : 0xffffff),
-    attenuationDistance: dark ? 1.05 : 14,
+    attenuationColor: new THREE.Color(dark ? 0x3a3e40 : 0xffffff),
+    attenuationDistance: dark ? 1.7 : 14,
     flatShading: true,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
@@ -78,11 +78,11 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
       `
       float crystalFacing = saturate(dot(normal, normalize(vViewPosition)));
       float crystalRim = pow(1.0 - crystalFacing, 7.4);
-      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.42' : '0.55'};
+      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.48' : '0.55'};
       #include <opaque_fragment>
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-cut-23' : 'crystal-clear-cut-23')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-cut-24' : 'crystal-clear-cut-24')
   return material
 }
