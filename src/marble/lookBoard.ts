@@ -124,6 +124,11 @@ export type LookBoardStyle = {
   showLip?: boolean
   /** Crystal builds its own glass body, so the wooden frame box stays off. */
   showFrame?: boolean
+  /**
+   * Crystal only. Keeps the painted squares in charge when the camera drops,
+   * so a low view does not replace the board with the mirror.
+   */
+  stableGlass?: boolean
   /** Width of the raised border. Crystal uses a narrower polished edge. */
   lipWidth?: number
   paint: (ctx: CanvasRenderingContext2D, size: number, marks: BoardMarks) => void
@@ -317,6 +322,7 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
       uFrost: { value: style.frost },
       uGlass: { value: style.glass ? 1 : 0 },
       uDarkMirror: { value: style.darkMirror ?? 0 },
+      uStable: { value: style.stableGlass ? 1 : 0 },
     },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix;
@@ -342,6 +348,7 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
       uniform float uFrost;
       uniform float uGlass;
       uniform float uDarkMirror;
+      uniform float uStable;
       varying vec4 vReflectUv;
       varying vec2 vBoardUv;
       varying vec3 vWorld;
@@ -381,6 +388,13 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         float mirror = mix(uReflect, min(uReflect + 0.46, 0.98), fresnelMix);
         mirror *= 1.0 - uRough * 0.28;
         mirror = mix(mirror, min(0.98, mirror + uDarkMirror), smoked);
+        // Crystal keeps the checker. A low camera may brighten the polish,
+        // but the square colour stays readable and the board does not go black.
+        if (uStable > 0.5) {
+          float polish = mix(uReflect, min(uReflect + 0.16, 0.52), fresnel);
+          polish = mix(polish, min(0.58, polish + uDarkMirror), smoked);
+          mirror = polish;
+        }
         vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.98));
         float alpha = 1.0;
         gl_FragColor = vec4(color, alpha);
@@ -403,6 +417,8 @@ export function drawLookCoordinate(
   orientation: 'white' | 'black',
   darkInk: string,
   lightInk: string,
+  glyphScale = 0.26,
+  outline?: string,
 ) {
   const nearRank = orientation === 'white' ? rank === 0 : rank === 7
   const nearFile = orientation === 'white' ? file === 0 : file === 7
@@ -411,13 +427,18 @@ export function drawLookCoordinate(
   // glyphs are painted upside down and land upright for the side that is playing.
   const flip = orientation === 'white'
   ctx.fillStyle = darkSquare ? lightInk : darkInk
-  ctx.font = `700 ${Math.round(cell * 0.26)}px sans-serif`
+  ctx.font = `700 ${Math.round(cell * glyphScale)}px sans-serif`
   const stamp = (text: string, tx: number, ty: number) => {
     ctx.save()
     ctx.translate(tx, ty)
     if (flip) ctx.rotate(Math.PI)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
+    if (outline) {
+      ctx.lineWidth = Math.max(3, cell * 0.035)
+      ctx.strokeStyle = outline
+      ctx.strokeText(text, 0, 0)
+    }
     ctx.fillText(text, 0, 0)
     ctx.restore()
   }

@@ -24,11 +24,11 @@ test('Ebony and Ivory stays a saved board choice, and Day Marble stays the defau
   assert.equal(parseBoardView('walnut'), '3d')
 })
 
-test('a saved or synced Crystal choice falls back to Day Marble while Crystal is hidden', () => {
-  assert.equal(CRYSTAL_ENABLED, false)
-  assert.equal(parseBoardView('crystal'), DEFAULT_BOARD_VIEW)
-  assert.equal(isBoardViewId('crystal'), false)
-  assert.equal(threeDLook('crystal'), 'marble')
+test('a saved or synced Crystal choice stays Crystal while the release switch is on', () => {
+  assert.equal(CRYSTAL_ENABLED, true)
+  assert.equal(parseBoardView('crystal'), 'crystal')
+  assert.equal(isBoardViewId('crystal'), true)
+  assert.equal(threeDLook('crystal'), 'crystal')
   assert.equal(isThreeDView('crystal'), true)
 })
 
@@ -59,5 +59,5 @@ test('a saved board choice is kept, and an older save without one opens as 3D', 
   assert.equal(parseBoardView('flat'), 'flat')
   assert.equal(parseBoardView('3d'), '3d')
   assert.equal(parseBoardView('ebony'), 'ebony')
-  assert.equal(parseBoardView('crystal'), '3d')
+  assert.equal(parseBoardView('crystal'), 'crystal')
 })

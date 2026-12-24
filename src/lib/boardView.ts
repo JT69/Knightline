@@ -4,8 +4,8 @@ export type ThreeDLook = 'marble' | 'ebony' | 'crystal'
 
 export const DEFAULT_BOARD_VIEW: BoardViewId = '3d'
 
-/** Set to true to offer Crystal again. While false, Crystal stays out of the picker and players never load it. */
-export const CRYSTAL_ENABLED = false
+/** Crystal is offered on this branch. The release branch keeps this switch off. */
+export const CRYSTAL_ENABLED = true
 
 export function parseBoardView(value: unknown): BoardViewId {
   if (value === 'crystal') return CRYSTAL_ENABLED ? 'crystal' : DEFAULT_BOARD_VIEW
