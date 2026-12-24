@@ -247,9 +247,9 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         float frost = uFrost * frostMask;
         // Smoked squares are the ones the frost mask leaves clear.
         float smoked = uFrost > 0.001 ? (1.0 - frostMask) : (1.0 - smoothstep(0.42, 0.72, luma));
-        // Frost softens the reflection. Both faces keep the same mirror strength
-        // and the same painted glass, so the scatter does not become a grey checker.
-        float scatter = uBlur + frostMask * 0.00115;
+        // Both faces keep the same mirror and the same scatter. A softer
+        // reflection on one colour reads as a checker when the camera drops.
+        float scatter = uBlur;
         vec3 refl = sampleReflect(vReflectUv, scatter);
         vec3 viewDir = normalize(cameraPosition - vWorld);
         // Schlick-style rise at grazing angles. Light and dark pieces use the same mix,

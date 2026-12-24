@@ -434,7 +434,9 @@ function crystalBoard(): LookBoard {
     rough: 0.0,
     fresnel: 1.35,
     blur: 0.00004,
-    frost: 0.62,
+    // Frost used to mark the light squares. Any difference in scatter or alpha
+    // reads as a checker once the camera drops, so both faces stay the same glass.
+    frost: 0,
     darkMirror: 0.0,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
@@ -453,11 +455,6 @@ function crystalBoard(): LookBoard {
         squareCtx.strokeStyle = 'rgba(52,56,58,0.34)'
         squareCtx.lineWidth = 1.2
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
-        const pixels = squareCtx.getImageData(x, y, cell, cell)
-        // 240, not 0. A fully transparent canvas pixel comes back as black.
-        const alpha = dark ? 255 : 240
-        for (let i = 3; i < pixels.data.length; i += 4) pixels.data[i] = alpha
-        squareCtx.putImageData(pixels, x, y)
       }, '#1c1e20', '#f4f6f5')
     },
   })
