@@ -360,10 +360,11 @@ function ebonyBoard(): LookBoard {
   lip.specularColor = new THREE.Color(0xc4a07a)
   return createLookBoard({
     // Soft polish at the playing angle. Fresnel brings the reflection up when the camera drops.
-    reflect: 0.12,
-    rough: 0.42,
-    fresnel: 2.6,
-    blur: 0.014,
+    // Light and dark pieces use this same mix. The ivory image is simply lighter.
+    reflect: 0.16,
+    rough: 0.36,
+    fresnel: 2.35,
+    blur: 0.012,
     frost: 0,
     shadowOpacity: 0.14,
     frame,
@@ -416,11 +417,11 @@ function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // Both faces share the same mirror so the slab reads as one piece of glass.
     // Fresnel still lifts the reflection when the camera drops.
-    reflect: 0.5,
+    reflect: 0.68,
     rough: 0.0,
-    fresnel: 1.55,
-    blur: 0.00005,
-    frost: 0.22,
+    fresnel: 1.35,
+    blur: 0.00004,
+    frost: 0.55,
     darkMirror: 0.0,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
@@ -431,34 +432,33 @@ function crystalBoard(): LookBoard {
     showLip: false,
     paint(ctx, size, marks) {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
-        // Both faces stay close in value. The frosted squares carry a fine milk,
-        // and the clear squares stay a little smokier, so the slab reads as glass
-        // rather than a grey checker.
-        squareCtx.fillStyle = dark ? '#b0b3b4' : '#b8bab8'
+        // Luma is separated so the shader can frost only the light squares.
+        // The displayed contrast stays small because both faces share one mirror.
+        squareCtx.fillStyle = dark ? '#7c8284' : '#c8cac8'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
-          frost.addColorStop(0, 'rgba(236,238,236,0.16)')
-          frost.addColorStop(1, 'rgba(168,172,170,0.1)')
+          frost.addColorStop(0, 'rgba(236,238,236,0.10)')
+          frost.addColorStop(1, 'rgba(176,180,178,0.06)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.fillStyle = 'rgba(228,230,228,0.22)'
-          for (let i = 0; i < 120; i++) {
+          squareCtx.fillStyle = 'rgba(228,230,228,0.14)'
+          for (let i = 0; i < 80; i++) {
             const px = x + ((i * 73 + 19) % Math.max(8, cell - 4))
             const py = y + ((i * 47 + 11) % Math.max(8, cell - 4))
-            squareCtx.fillRect(px, py, 1.2, 1.2)
+            squareCtx.fillRect(px, py, 1.1, 1.1)
           }
         } else {
           const smoke = squareCtx.createLinearGradient(x, y, x + cell, y + cell)
-          smoke.addColorStop(0, 'rgba(214,218,218,0.1)')
-          smoke.addColorStop(0.45, 'rgba(255,255,255,0.02)')
-          smoke.addColorStop(1, 'rgba(48,52,54,0.1)')
+          smoke.addColorStop(0, 'rgba(214,218,218,0.06)')
+          smoke.addColorStop(0.45, 'rgba(255,255,255,0.015)')
+          smoke.addColorStop(1, 'rgba(48,52,54,0.08)')
           squareCtx.fillStyle = smoke
           squareCtx.fillRect(x, y, cell, cell)
         }
         // A cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = dark ? 'rgba(78,84,86,0.28)' : 'rgba(92,96,94,0.22)'
-        squareCtx.lineWidth = 1.4
+        squareCtx.strokeStyle = dark ? 'rgba(58,62,64,0.34)' : 'rgba(92,96,94,0.28)'
+        squareCtx.lineWidth = 1.5
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
       }, '#1c1e20', '#f4f6f5')
     },

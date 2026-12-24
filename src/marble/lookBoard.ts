@@ -241,32 +241,26 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         vec3 board = texture2D(boardMap, vBoardUv).rgb;
         float luma = dot(board, vec3(0.299, 0.587, 0.114));
         // Frost the brighter squares. Dark smoked glass stays clearer.
-        float frost = uFrost * smoothstep(0.62, 0.78, luma);
-        vec3 refl = sampleReflect(vReflectUv, uBlur + frost * 0.008);
+        // The paints are separated so a last-move tint cannot flip a smoked square.
+        float frost = uFrost * smoothstep(0.68, 0.76, luma);
+        // A wide frost blur smears the window reflection across the light squares
+        // and leaves the smoked squares dark, which reads as a grey checker.
+        vec3 refl = sampleReflect(vReflectUv, uBlur + frost * 0.0012);
         vec3 viewDir = normalize(cameraPosition - vWorld);
         // Schlick-style rise at grazing angles. Light and dark pieces use the same mix,
         // and the reflected colour is not tinted by the board.
         float fresnel = pow(1.0 - max(viewDir.y, 0.0), uFresnel);
         float mirror = mix(uReflect, min(uReflect + 0.48, 0.92), fresnel);
         mirror *= 1.0 - uRough * 0.42;
-        // Frost softens the reflection. It must not drop the mirror, or the
-        // frosted squares keep the pale paint while the clear squares go dark
-        // and the slab reads as a grey checker.
-        mirror *= 1.0 - frost * 0.06;
-        // Smoked squares stay a sharper mirror than the frosted ones.
-        float smoked = 1.0 - smoothstep(0.42, 0.72, luma);
+        // Both glass faces keep the same mirror. Frost only softens the image.
+        float smoked = 1.0 - smoothstep(0.46, 0.58, luma);
         mirror = mix(mirror, min(0.9, mirror + uDarkMirror), smoked);
         vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.9));
+        // A little milk on the frosted squares, after the shared reflection,
+        // so the squares stay playable without turning the slab into a checker.
+        float milk = dot(color, vec3(0.299, 0.587, 0.114));
+        color = mix(color, vec3(milk) * 0.92 + color * 0.08, frost * 0.22);
         float alpha = 1.0;
-        if (uGlass > 0.5) {
-          // Smoked squares stay open enough to show the glass body.
-          // Frosted squares stay milky. Reflection is the scene, not a board tint.
-          float clear = 1.0 - smoothstep(0.18, 0.46, luma);
-          mirror = mix(mirror, min(0.86, mirror + 0.16), clear);
-          color = mix(board, refl, clamp(mirror, 0.0, 0.84));
-          alpha = mix(0.96, 0.58, clear);
-          alpha = max(alpha, 0.52);
-        }
         gl_FragColor = vec4(color, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -61,7 +61,7 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
     dispersion: high ? (dark ? 0.08 : 0.22) : 0,
     transparent: false,
     opacity: 1,
-    envMapIntensity: dark ? 3.2 : 3.4,
+    envMapIntensity: dark ? 2.6 : 2.35,
     clearcoat: 1,
     clearcoatRoughness: high ? 0.0 : 0.02,
     attenuationColor: new THREE.Color(dark ? 0x2a2e30 : 0xffffff),
