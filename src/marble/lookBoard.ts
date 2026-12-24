@@ -289,7 +289,7 @@ export function drawLookCoordinate(
   // glyphs are painted upside down and land upright for the side that is playing.
   const flip = orientation === 'white'
   ctx.fillStyle = darkSquare ? lightInk : darkInk
-  ctx.font = `700 ${Math.round(cell * 0.22)}px sans-serif`
+  ctx.font = `700 ${Math.round(cell * 0.26)}px sans-serif`
   const stamp = (text: string, tx: number, ty: number) => {
     ctx.save()
     ctx.translate(tx, ty)

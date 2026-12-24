@@ -29,7 +29,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   if (!renderer.getContext()) throw new Error('WebGL unavailable')
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = options.look === 'crystal' ? 1.08 : 1.04
+  renderer.toneMappingExposure = options.look === 'crystal' ? 1.14 : 1.04
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -152,7 +152,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       studio = createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
-      scene.environmentIntensity = 1.28
+      scene.environmentIntensity = 1.4
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)
@@ -452,7 +452,7 @@ function crystalBoard(): LookBoard {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, _dark) => {
         // One glass value on both faces. Frost is a surface treatment in the
         // shader, not a lighter paint, so the slab does not turn back into a checker.
-        squareCtx.fillStyle = '#c9cecc'
+        squareCtx.fillStyle = '#d5d9d7'
         squareCtx.fillRect(x, y, cell, cell)
         // A hairline joint, faint enough that the slab stays one piece of glass.
         squareCtx.strokeStyle = 'rgba(70,76,78,0.18)'
