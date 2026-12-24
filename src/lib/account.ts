@@ -3,7 +3,7 @@ import { loadIdentity, saveIdentity } from './identity'
 import { loadNicknames, replaceNicknames, type NicknameMap } from './nicknames'
 import { isPieceSetId } from '../data/pieceSets'
 import { isThemeId } from '../data/themes'
-import { isBoardViewId } from './boardView'
+import { isBoardViewId, parseBoardView } from './boardView'
 import type { GameSettings } from '../types'
 
 export type AccountState = {
@@ -85,7 +85,7 @@ function preferencesFrom(value: unknown): Partial<GameSettings> | null {
   const next: Partial<GameSettings> = {}
   if (typeof raw.theme === 'string' && isThemeId(raw.theme)) next.theme = raw.theme
   if (typeof raw.pieceSet === 'string' && isPieceSetId(raw.pieceSet)) next.pieceSet = raw.pieceSet
-  if (isBoardViewId(raw.boardView)) next.boardView = raw.boardView
+  if (raw.boardView === 'crystal' || isBoardViewId(raw.boardView)) next.boardView = parseBoardView(raw.boardView)
   if (typeof raw.keepAwake === 'boolean') next.keepAwake = raw.keepAwake
   if (typeof raw.muted === 'boolean') next.muted = raw.muted
   if (raw.mode === 'challenge' || raw.mode === 'friendly' || raw.mode === 'assisted') next.mode = raw.mode

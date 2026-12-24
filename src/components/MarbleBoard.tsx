@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BoardOrientation } from '../types'
-import type { BoardQuality, ThreeDLook } from '../lib/boardView'
+import { CRYSTAL_ENABLED, type BoardQuality, type ThreeDLook } from '../lib/boardView'
 import type { BoardMarks } from '../marble/board'
 import { bindMarblePointer } from '../marble/pointer'
 import type { MarbleScene } from '../marble/scene'
@@ -63,10 +63,11 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
         failRef.current()
       },
     }
+    const releasedLook = look === 'crystal' && !CRYSTAL_ENABLED ? 'marble' : look
     const loading =
-      look === 'marble'
+      releasedLook === 'marble'
         ? import('../marble/scene').then((mod) => mod.createMarbleScene(sceneOptions))
-        : import('../marble/themeScene').then((mod) => mod.createThemeScene({ ...sceneOptions, look }))
+        : import('../marble/themeScene').then((mod) => mod.createThemeScene({ ...sceneOptions, look: releasedLook }))
     void loading
       .then((scene) => {
         if (cancelled) {

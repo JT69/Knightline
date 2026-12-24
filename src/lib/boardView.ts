@@ -4,13 +4,18 @@ export type ThreeDLook = 'marble' | 'ebony' | 'crystal'
 
 export const DEFAULT_BOARD_VIEW: BoardViewId = '3d'
 
+/** Set to true to offer Crystal again. While false, Crystal stays out of the picker and players never load it. */
+export const CRYSTAL_ENABLED = false
+
 export function parseBoardView(value: unknown): BoardViewId {
-  if (value === 'flat' || value === 'ebony' || value === 'crystal' || value === '3d') return value
+  if (value === 'crystal') return CRYSTAL_ENABLED ? 'crystal' : DEFAULT_BOARD_VIEW
+  if (value === 'flat' || value === 'ebony' || value === '3d') return value
   return DEFAULT_BOARD_VIEW
 }
 
 export function isBoardViewId(value: unknown): value is BoardViewId {
-  return value === '3d' || value === 'ebony' || value === 'crystal' || value === 'flat'
+  if (value === 'crystal') return CRYSTAL_ENABLED
+  return value === '3d' || value === 'ebony' || value === 'flat'
 }
 
 export function isThreeDView(value: BoardViewId): boolean {
@@ -19,7 +24,8 @@ export function isThreeDView(value: BoardViewId): boolean {
 
 export function threeDLook(value: BoardViewId): ThreeDLook | null {
   if (value === '3d') return 'marble'
-  if (value === 'ebony' || value === 'crystal') return value
+  if (value === 'ebony') return 'ebony'
+  if (value === 'crystal') return CRYSTAL_ENABLED ? 'crystal' : 'marble'
   return null
 }
 

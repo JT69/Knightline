@@ -1,13 +1,14 @@
 import * as THREE from 'three'
 import { Chess, type Color, type PieceSymbol } from 'chess.js'
 import type { BoardOrientation } from '../types'
-import type { BoardQuality, ThreeDLook } from '../lib/boardView'
+import { CRYSTAL_ENABLED, type BoardQuality, type ThreeDLook } from '../lib/boardView'
 import { createCameraRig } from './cameraRig'
-import { createLookBoard, drawLookCoordinate, paintSquareMarks, type LookBoard } from './lookBoard'
+import { createLookBoard, type LookBoard } from './lookBoard'
+import { paintLookSquares } from './lookPaint'
 import type { LookPieces } from './lookPieces'
-import { squareCenter, type BoardMarks } from './squares'
+import { squareCenter } from './squares'
 import type { MarbleScene, MarbleSceneOptions } from './scene'
-import { createCrystalStudio, createWalnutStudio, type CrystalStudio } from './studio'
+import { createWalnutStudio, type CrystalStudio } from './studio'
 import { disposeWalnutSheets, loadWalnutAssets, paintWalnutSquare, walnutFrameMaps } from './walnut'
 
 export type ThemeSceneOptions = MarbleSceneOptions & {
@@ -15,6 +16,7 @@ export type ThemeSceneOptions = MarbleSceneOptions & {
 }
 
 export async function createThemeScene(options: ThemeSceneOptions): Promise<MarbleScene> {
+  const crystalLook = CRYSTAL_ENABLED && options.look === 'crystal'
   let renderer: THREE.WebGLRenderer
   try {
     renderer = new THREE.WebGLRenderer({
@@ -29,7 +31,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   if (!renderer.getContext()) throw new Error('WebGL unavailable')
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = options.look === 'crystal' ? 1.38 : 1.2
+  renderer.toneMappingExposure = crystalLook ? 1.38 : 1.2
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -37,17 +39,17 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
 
   const scene = new THREE.Scene()
   // A dark surround keeps the walnut from washing out in the board reflection.
-  scene.background = new THREE.Color(options.look === 'crystal' ? 0x1a2228 : 0x3a2c22)
+  scene.background = new THREE.Color(crystalLook ? 0x1a2228 : 0x3a2c22)
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80)
   // The glass body sits on layer 1. The playing camera sees it, and the mirror
   // camera stays on layer 0 so the slab cannot feed the board back into itself.
-  if (options.look === 'crystal') camera.layers.enable(1)
+  if (crystalLook) camera.layers.enable(1)
   const rig = createCameraRig(camera)
   rig.setSide(options.orientation)
 
   if (options.look === 'ebony') await loadWalnutAssets()
-  const board = options.look === 'crystal' ? crystalBoard() : ebonyBoard()
-  if (options.look === 'crystal') {
+  const board = crystalLook ? (await import('./crystalBoard')).crystalBoard() : ebonyBoard()
+  if (crystalLook) {
     // Reflector clones the playing camera, including layer 1. Keep the mirror on
     // the base layer so the glass body cannot reflect the board back into itself.
     const reflector = board.reflector
@@ -60,12 +62,12 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   scene.add(board.group)
 
   const hemi = new THREE.HemisphereLight(
-    options.look === 'crystal' ? 0xf7f5f1 : 0xfff6ec,
-    options.look === 'crystal' ? 0x2a2826 : 0x6a4a32,
-    options.look === 'crystal' ? 0.62 : 0.62,
+    crystalLook ? 0xf7f5f1 : 0xfff6ec,
+    crystalLook ? 0x2a2826 : 0x6a4a32,
+    crystalLook ? 0.62 : 0.62,
   )
   scene.add(hemi)
-  const sun = new THREE.DirectionalLight(options.look === 'crystal' ? 0xffffff : 0xfff4e8, options.look === 'crystal' ? 3.05 : 1.48)
+  const sun = new THREE.DirectionalLight(crystalLook ? 0xffffff : 0xfff4e8, crystalLook ? 3.05 : 1.48)
   sun.position.set(4.5, 9, 3.5)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -77,7 +79,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   sun.shadow.camera.bottom = -8
   sun.shadow.bias = -0.0004
   scene.add(sun)
-  const rim = new THREE.DirectionalLight(0xffffff, options.look === 'crystal' ? 1.85 : 0.52)
+  const rim = new THREE.DirectionalLight(0xffffff, crystalLook ? 1.85 : 0.52)
   rim.position.set(-5, 3.5, -4)
   scene.add(rim)
   if (options.look === 'ebony') {
@@ -93,7 +95,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     backFill.position.set(-4.5, 1.6, 5.5)
     scene.add(backFill)
   }
-  if (options.look === 'crystal') {
+  if (crystalLook) {
     const spark = new THREE.PointLight(0xffffff, 52, 28, 1.05)
     spark.position.set(3.4, 4.8, 3.2)
     scene.add(spark)
@@ -148,8 +150,8 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   options.canvas.addEventListener('webglcontextlost', lost)
 
   try {
-    if (options.look === 'crystal') {
-      studio = createCrystalStudio(renderer)
+    if (crystalLook) {
+      studio = (await import('./crystalStudio')).createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
       scene.environmentIntensity = 1.55
@@ -160,10 +162,9 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       scene.environmentIntensity = 1.08
     }
 
-    pieces =
-      options.look === 'crystal'
-        ? await (await import('./crystalPieces')).loadCrystalPieces()
-        : await (await import('./ebonyPieces')).loadEbonyPieces()
+    pieces = crystalLook
+      ? await (await import('./crystalPieces')).loadCrystalPieces()
+      : await (await import('./ebonyPieces')).loadEbonyPieces()
     pieces.setQuality(quality === 'high')
     scene.add(pieces.group)
     ;(window as unknown as { __kl?: unknown }).__kl = { scene, renderer, camera }
@@ -385,7 +386,7 @@ function ebonyBoard(): LookBoard {
     frame,
     lip,
     paint(ctx, size, marks) {
-      paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark, file, rank) => {
+      paintLookSquares(ctx, size, marks, (squareCtx, x, y, cell, dark, file, rank) => {
         paintWalnutSquare(squareCtx, x, y, cell, dark, file, rank)
         squareCtx.strokeStyle = 'rgba(42, 24, 14, 0.42)'
         squareCtx.lineWidth = 2
@@ -395,149 +396,3 @@ function ebonyBoard(): LookBoard {
   })
 }
 
-function crystalBoard(): LookBoard {
-  // One glass body, not nested transmissive boxes. Nested glass refracts the dark
-  // table and the edge turns into a grey band.
-  // Fully open glass. At 0.78 transmission the side lit up as a grey solid.
-  // The polished chamfer and the bright foot are what make the thickness readable.
-  // The side has to stay visible. Full transmission against the dark table
-  // erased the thickness, and a white opaque rim read as plastic.
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: 0xd5d8d6,
-    roughness: 0.02,
-    metalness: 0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.012,
-    envMapIntensity: 2.1,
-    // Open glass. The dark table shows through the side, and the polished
-    // chamfer keeps the thickness readable instead of a white plastic rim.
-    transmission: 0.92,
-    thickness: 1.7,
-    ior: 1.52,
-    attenuationColor: new THREE.Color(0xc5cbcc),
-    attenuationDistance: 4.6,
-  })
-  const lip = new THREE.MeshPhysicalMaterial({
-    color: 0xf2f4f3,
-    roughness: 0.012,
-    metalness: 0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.008,
-    envMapIntensity: 2.4,
-    transmission: 0.35,
-    thickness: 0.08,
-    ior: 1.52,
-    attenuationColor: new THREE.Color(0xe7eceb),
-    attenuationDistance: 1.8,
-  })
-  const board = createLookBoard({
-    // Both faces share the same mirror so the slab reads as one piece of glass.
-    // Fresnel still lifts the reflection when the camera drops.
-    reflect: 0.56,
-    rough: 0.0,
-    fresnel: 1.35,
-    blur: 0.00004,
-    // Dark squares are frosted glass. The polish difference is what makes the
-    // checker readable without turning the slab into black and white tiles.
-    frost: 0.28,
-    darkMirror: 0.04,
-    // Keep the playing surface opaque. A transparent mirror drops out of the
-    // transmission pass, so the pieces stop seeing the board and the checker vanishes.
-    shadowOpacity: 0.04,
-    frame: glass,
-    lip,
-    showFrame: false,
-    showLip: false,
-    paint(ctx, size, marks) {
-      // Both faces are the same grey glass, so every glyph uses the dark ink.
-      paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
-        // Clear polished glass against smoked glass. Both stay in a glass palette,
-        // and the alternation has to read at a glance from the playing view.
-        if (dark) {
-          squareCtx.fillStyle = '#2e3d41'
-          // Alpha 240 marks the frosted face. Fully transparent pixels store as black.
-          squareCtx.globalAlpha = 240 / 255
-          squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.globalAlpha = 1
-          const smoke = squareCtx.createLinearGradient(x, y, x + cell, y + cell)
-          smoke.addColorStop(0, 'rgba(28, 38, 42, 0.28)')
-          smoke.addColorStop(1, 'rgba(90, 108, 112, 0.12)')
-          squareCtx.fillStyle = smoke
-          squareCtx.fillRect(x, y, cell, cell)
-        } else {
-          squareCtx.fillStyle = '#c9d3d1'
-          squareCtx.fillRect(x, y, cell, cell)
-          const polish = squareCtx.createRadialGradient(
-            x + cell * 0.32, y + cell * 0.28, cell * 0.04,
-            x + cell * 0.5, y + cell * 0.5, cell * 0.78,
-          )
-          polish.addColorStop(0, 'rgba(255, 255, 252, 0.34)')
-          polish.addColorStop(1, 'rgba(186, 200, 198, 0.08)')
-          squareCtx.fillStyle = polish
-          squareCtx.fillRect(x, y, cell, cell)
-        }
-        squareCtx.strokeStyle = dark ? 'rgba(214, 226, 228, 0.28)' : 'rgba(70, 84, 86, 0.28)'
-        squareCtx.lineWidth = 1.25
-        squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
-      }, '#163033', '#f4f8f7')
-    },
-  })
-  addGlassBody(board.group, glass, lip)
-  return board
-}
-
-function addGlassBody(group: THREE.Group, glass: THREE.Material, lip: THREE.Material): void {
-  const body = new THREE.Group()
-  // Single slab. The playing surface sits on top, and the sides show the thickness.
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(8.86, 1.28, 8.86), glass)
-  slab.position.y = -0.66
-  slab.receiveShadow = true
-  // Layer 1 keeps the slab out of the mirror. A low camera otherwise reflects
-  // the slab's view of the board, and that feedback paints a checker on the glass.
-  slab.layers.set(1)
-  body.add(slab)
-
-  const add = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
-    mesh.position.set(x, y, z)
-    mesh.layers.set(1)
-    body.add(mesh)
-  }
-  // A thin polished chamfer. A wide bright border reads as plastic.
-  add(lip, 8.9, 0.028, 0.045, 0, -0.008, 4.435)
-  add(lip, 8.9, 0.028, 0.045, 0, -0.008, -4.435)
-  add(lip, 0.045, 0.028, 8.8, 4.435, -0.008, 0)
-  add(lip, 0.045, 0.028, 8.8, -4.435, -0.008, 0)
-  // A darker glass foot keeps the thickness readable against the table.
-  add(glass, 8.9, 0.05, 0.06, 0, -1.28, 4.43)
-  add(glass, 8.9, 0.05, 0.06, 0, -1.28, -4.43)
-  add(glass, 0.06, 0.05, 8.8, 4.43, -1.28, 0)
-  add(glass, 0.06, 0.05, 8.8, -4.43, -1.28, 0)
-  group.add(body)
-}
-
-function paintSquares(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  marks: BoardMarks,
-  paintSquare: (ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, dark: boolean, file: number, rank: number) => void,
-  darkInk: string,
-  lightInk: string,
-) {
-  const cell = size / 8
-  ctx.fillStyle = '#000'
-  ctx.fillRect(0, 0, size, size)
-  for (let rank = 0; rank < 8; rank++) {
-    for (let file = 0; file < 8; file++) {
-      const darkSquare = (file + rank) % 2 === 0
-      const x = (7 - file) * cell
-      const y = rank * cell
-      paintSquare(ctx, x, y, cell, darkSquare, file, rank)
-      const square = `${String.fromCharCode(97 + file)}${rank + 1}`
-      paintSquareMarks(ctx, marks, square, x, y, cell)
-      if (marks.showCoordinates) {
-        drawLookCoordinate(ctx, square, file, rank, x, y, cell, darkSquare, marks.orientation, darkInk, lightInk)
-      }
-    }
-  }
-}
