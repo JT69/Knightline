@@ -241,7 +241,7 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         vec3 board = texture2D(boardMap, vBoardUv).rgb;
         float luma = dot(board, vec3(0.299, 0.587, 0.114));
         // Frost the brighter squares. Dark smoked glass stays clearer.
-        float frost = uFrost * smoothstep(0.38, 0.72, luma);
+        float frost = uFrost * smoothstep(0.52, 0.82, luma);
         vec3 refl = sampleReflect(vReflectUv, uBlur + frost * 0.008);
         vec3 viewDir = normalize(cameraPosition - vWorld);
         // Schlick-style rise at grazing angles. Light and dark pieces use the same mix,
@@ -251,7 +251,7 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         mirror *= 1.0 - uRough * 0.42;
         mirror *= 1.0 - frost * 0.28;
         // Smoked squares stay a sharper mirror than the frosted ones.
-        float smoked = 1.0 - smoothstep(0.16, 0.42, luma);
+        float smoked = 1.0 - smoothstep(0.28, 0.58, luma);
         mirror = mix(mirror, min(0.9, mirror + uDarkMirror), smoked);
         vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.9));
         float alpha = 1.0;

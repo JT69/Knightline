@@ -83,13 +83,23 @@ export function walnutCrop(file: number, rank: number, sheetSize = 1024, window 
 
 function gradeSquare(data: Uint8ClampedArray, dark: boolean, file: number, rank: number): void {
   // The sheets already carry the photographed walnut colour. A small lift keeps
-  // neighbouring squares from looking like the same stamp, without shifting hue.
+  // neighbouring squares from looking like the same stamp. Light squares are
+  // pulled toward walnut sapwood so they stay lighter than the heartwood
+  // without reading as pale maple or orange pine.
   const shift = ((file * 5 + rank * 3) % 7) - 3
   const lift = dark ? shift * 1.1 : shift * 1.3
   for (let i = 0; i < data.length; i += 4) {
-    data[i] = Math.max(0, Math.min(255, data[i] + lift))
-    data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + lift * 0.96))
-    data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + lift * 0.9))
+    let r = data[i] + lift
+    let g = data[i + 1] + lift * 0.96
+    let b = data[i + 2] + lift * 0.9
+    if (!dark) {
+      r = r * 0.9 - 4
+      g = g * 0.88 - 2
+      b = b * 0.84
+    }
+    data[i] = Math.max(0, Math.min(255, r))
+    data[i + 1] = Math.max(0, Math.min(255, g))
+    data[i + 2] = Math.max(0, Math.min(255, b))
   }
 }
 

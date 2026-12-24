@@ -430,33 +430,34 @@ function crystalBoard(): LookBoard {
     showLip: false,
     paint(ctx, size, marks) {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
-        // Smoked glass against frosted glass. The smoked face stays a readable
-        // charcoal, not a black tile, and the frost stays milky rather than paper white.
-        squareCtx.fillStyle = dark ? '#4a5c5e' : '#c5d0cc'
+        // Tone mapping drops the smoked face toward black and lifts the frost
+        // toward paper. Paint both faces lighter and closer so the board reads
+        // as smoked glass against frosted glass, not a black-and-white checker.
+        squareCtx.fillStyle = dark ? '#8ea09c' : '#d5ddd9'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
-          frost.addColorStop(0, 'rgba(255,255,252,0.42)')
-          frost.addColorStop(1, 'rgba(150,166,162,0.28)')
+          frost.addColorStop(0, 'rgba(255,255,252,0.22)')
+          frost.addColorStop(1, 'rgba(168,182,178,0.16)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.fillStyle = 'rgba(255,255,255,0.2)'
-          for (let i = 0; i < 90; i++) {
+          squareCtx.fillStyle = 'rgba(255,255,255,0.1)'
+          for (let i = 0; i < 70; i++) {
             const px = x + ((i * 73 + 19) % Math.max(8, cell - 4))
             const py = y + ((i * 47 + 11) % Math.max(8, cell - 4))
-            squareCtx.fillRect(px, py, 1.6, 1.6)
+            squareCtx.fillRect(px, py, 1.4, 1.4)
           }
         } else {
           const smoke = squareCtx.createLinearGradient(x, y, x + cell, y + cell)
-          smoke.addColorStop(0, 'rgba(214,228,230,0.28)')
-          smoke.addColorStop(0.45, 'rgba(255,255,255,0.04)')
-          smoke.addColorStop(1, 'rgba(12,20,22,0.22)')
+          smoke.addColorStop(0, 'rgba(226,236,236,0.16)')
+          smoke.addColorStop(0.45, 'rgba(255,255,255,0.03)')
+          smoke.addColorStop(1, 'rgba(36,48,50,0.1)')
           squareCtx.fillStyle = smoke
           squareCtx.fillRect(x, y, cell, cell)
         }
         // A cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = dark ? 'rgba(198,214,216,0.45)' : 'rgba(244,248,246,0.55)'
-        squareCtx.lineWidth = 1.6
+        squareCtx.strokeStyle = dark ? 'rgba(214,226,226,0.28)' : 'rgba(236,242,240,0.32)'
+        squareCtx.lineWidth = 1.2
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
       }, '#1a2426', '#f4f7f6')
     },
