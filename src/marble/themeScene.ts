@@ -432,27 +432,13 @@ function crystalBoard(): LookBoard {
     showLip: false,
     paint(ctx, size, marks) {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
-        // One glass value on both faces. The frost mask lives in alpha, so the
-        // squares stay readable from frost speckle and the cut joint, not from
-        // a painted light-and-dark checker.
-        squareCtx.fillStyle = dark ? '#c0c3c2' : '#c3c6c4'
+        // One glass value on both faces. Frost is a surface treatment in the
+        // shader, not a lighter paint, so the slab does not turn back into a checker.
+        squareCtx.fillStyle = '#c2c5c4'
         squareCtx.fillRect(x, y, cell, cell)
-        if (!dark) {
-          const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
-          frost.addColorStop(0, 'rgba(236,238,236,0.10)')
-          frost.addColorStop(1, 'rgba(196,200,198,0.04)')
-          squareCtx.fillStyle = frost
-          squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.fillStyle = 'rgba(232,234,232,0.28)'
-          for (let i = 0; i < 160; i++) {
-            const px = x + ((i * 73 + 19) % Math.max(8, cell - 4))
-            const py = y + ((i * 47 + 11) % Math.max(8, cell - 4))
-            squareCtx.fillRect(px, py, 1.35, 1.35)
-          }
-        }
         // A faint cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = 'rgba(52,56,58,0.40)'
-        squareCtx.lineWidth = 1.35
+        squareCtx.strokeStyle = 'rgba(52,56,58,0.34)'
+        squareCtx.lineWidth = 1.2
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
         const pixels = squareCtx.getImageData(x, y, cell, cell)
         // 240, not 0. A fully transparent canvas pixel comes back as black.
