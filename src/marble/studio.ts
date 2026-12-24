@@ -67,7 +67,7 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   const group = new THREE.Group()
   const room = new THREE.Mesh(
     new THREE.BoxGeometry(64, 80, 64),
-    new THREE.MeshBasicMaterial({ color: 0x12161a, side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: 0x1c242a, side: THREE.BackSide }),
   )
   room.position.y = 18
   group.add(room)
@@ -112,7 +112,7 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   // A wide mid ceiling. The playing surface reflects this, not the black room,
   // so the glass stays one slab. A small card left most squares reflecting black,
   // and the square paint then read as a checker.
-  addPane(56, 56, 0x8a9296, 0, 18, 0, Math.PI / 2, 0)
+  addPane(56, 56, 0xa8b2b6, 0, 18, 0, Math.PI / 2, 0)
   // The far ranks reflect behind the board, not the overhead card. A dim wall
   // there keeps those squares from falling back to the black room.
   addPane(28, 16, 0x4a5054, 0, 8, 22, 0, Math.PI)

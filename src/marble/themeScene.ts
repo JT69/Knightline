@@ -29,7 +29,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   if (!renderer.getContext()) throw new Error('WebGL unavailable')
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = options.look === 'crystal' ? 1.22 : 1.2
+  renderer.toneMappingExposure = options.look === 'crystal' ? 1.38 : 1.2
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -37,7 +37,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
 
   const scene = new THREE.Scene()
   // A dark surround keeps the walnut from washing out in the board reflection.
-  scene.background = new THREE.Color(options.look === 'crystal' ? 0x101418 : 0x3a2c22)
+  scene.background = new THREE.Color(options.look === 'crystal' ? 0x1a2228 : 0x3a2c22)
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80)
   // The glass body sits on layer 1. The playing camera sees it, and the mirror
   // camera stays on layer 0 so the slab cannot feed the board back into itself.
@@ -62,10 +62,10 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   const hemi = new THREE.HemisphereLight(
     options.look === 'crystal' ? 0xf7f5f1 : 0xfff6ec,
     options.look === 'crystal' ? 0x2a2826 : 0x6a4a32,
-    options.look === 'crystal' ? 0.46 : 0.62,
+    options.look === 'crystal' ? 0.62 : 0.62,
   )
   scene.add(hemi)
-  const sun = new THREE.DirectionalLight(options.look === 'crystal' ? 0xffffff : 0xfff4e8, options.look === 'crystal' ? 2.7 : 1.48)
+  const sun = new THREE.DirectionalLight(options.look === 'crystal' ? 0xffffff : 0xfff4e8, options.look === 'crystal' ? 3.05 : 1.48)
   sun.position.set(4.5, 9, 3.5)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)

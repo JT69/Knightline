@@ -2,6 +2,109 @@ import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { squareCenter, type BoardMarks } from './squares'
 
+/** Soften the mirror with a real blur. Sparse taps stamp each highlight as a cross. */
+function createReflectionBlur(size: number) {
+  const makeTarget = () => {
+    const target = new THREE.WebGLRenderTarget(size, size, {
+      type: THREE.HalfFloatType,
+      depthBuffer: false,
+      stencilBuffer: false,
+    })
+    target.texture.minFilter = THREE.LinearFilter
+    target.texture.magFilter = THREE.LinearFilter
+    target.texture.generateMipmaps = false
+    return target
+  }
+  const across = makeTarget()
+  const soft = makeTarget()
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: { value: null },
+      uDirection: { value: new THREE.Vector2(1, 0) },
+      uTexel: { value: 1 / size },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tDiffuse;
+      uniform vec2 uDirection;
+      uniform float uTexel;
+      varying vec2 vUv;
+      void main() {
+        // One-texel steps. A wider stride reprints each highlight as a dot.
+        vec2 step = uDirection * uTexel;
+        vec3 sum = texture2D(tDiffuse, vUv).rgb * 0.1453;
+        sum += texture2D(tDiffuse, vUv + step).rgb * 0.1363;
+        sum += texture2D(tDiffuse, vUv - step).rgb * 0.1363;
+        sum += texture2D(tDiffuse, vUv + step * 2.0).rgb * 0.1126;
+        sum += texture2D(tDiffuse, vUv - step * 2.0).rgb * 0.1126;
+        sum += texture2D(tDiffuse, vUv + step * 3.0).rgb * 0.0818;
+        sum += texture2D(tDiffuse, vUv - step * 3.0).rgb * 0.0818;
+        sum += texture2D(tDiffuse, vUv + step * 4.0).rgb * 0.0523;
+        sum += texture2D(tDiffuse, vUv - step * 4.0).rgb * 0.0523;
+        sum += texture2D(tDiffuse, vUv + step * 5.0).rgb * 0.0295;
+        sum += texture2D(tDiffuse, vUv - step * 5.0).rgb * 0.0295;
+        sum += texture2D(tDiffuse, vUv + step * 6.0).rgb * 0.0147;
+        sum += texture2D(tDiffuse, vUv - step * 6.0).rgb * 0.0147;
+        gl_FragColor = vec4(sum, 1.0);
+      }
+    `,
+    depthTest: false,
+    depthWrite: false,
+  })
+  const scene = new THREE.Scene()
+  // The quad sits on the camera plane when near is 0. Step back so the pass covers the target.
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10)
+  camera.position.z = 1
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)
+  scene.add(quad)
+
+  return {
+    texture: soft.texture,
+    setSize(next: number) {
+      across.setSize(next, next)
+      soft.setSize(next, next)
+      material.uniforms.uTexel.value = 1 / next
+    },
+    render(renderer: THREE.WebGLRenderer, source: THREE.Texture, passes: number) {
+      const previous = renderer.getRenderTarget()
+      const viewport = renderer.getViewport(new THREE.Vector4())
+      const autoClear = renderer.autoClear
+      renderer.autoClear = true
+      // One texel per step. A wider step lands between texels, and the highlight
+      // reprints as a grid of crosses instead of a soft spot.
+      material.uniforms.uTexel.value = 1 / Math.max(1, across.width)
+      let input: THREE.Texture = source
+      const count = Math.max(1, passes)
+      for (let pass = 0; pass < count; pass++) {
+        material.uniforms.tDiffuse.value = input
+        material.uniforms.uDirection.value.set(1, 0)
+        renderer.setRenderTarget(across)
+        renderer.render(scene, camera)
+        material.uniforms.tDiffuse.value = across.texture
+        material.uniforms.uDirection.value.set(0, 1)
+        renderer.setRenderTarget(soft)
+        renderer.render(scene, camera)
+        input = soft.texture
+      }
+      renderer.setRenderTarget(previous)
+      renderer.setViewport(viewport)
+      renderer.autoClear = autoClear
+    },
+    dispose() {
+      across.dispose()
+      soft.dispose()
+      quad.geometry.dispose()
+      material.dispose()
+    },
+  }
+}
+
 export type LookBoardStyle = {
   reflect: number
   rough: number
@@ -53,6 +156,17 @@ export function createLookBoard(style: LookBoardStyle): LookBoard {
   })
   const material = reflector.material as THREE.ShaderMaterial
   material.uniforms.boardMap.value = boardTexture
+  const blurPass = createReflectionBlur(1024)
+  material.uniforms.tSoft.value = blurPass.texture
+  const renderMirror = reflector.onBeforeRender.bind(reflector)
+  reflector.onBeforeRender = function (renderer, mirrorScene, viewCamera, geometry, mirrorMaterial, group) {
+    renderMirror(renderer, mirrorScene, viewCamera, geometry, mirrorMaterial, group)
+    // Walnut polish needs a wider soften so piece highlights stay a glow.
+    // Crystal keeps one pass, and the shader uses that soften only on frost.
+    const passes = material.uniforms.uBlur.value > 0.004 ? 2 : 1
+    blurPass.render(renderer, reflector.getRenderTarget().texture, passes)
+    material.uniforms.tSoft.value = blurPass.texture
+  }
   if (style.glass) {
     material.transparent = true
     material.depthWrite = false
@@ -132,6 +246,7 @@ export function createLookBoard(style: LookBoardStyle): LookBoard {
     setQuality(high) {
       const size = high ? 1024 : 512
       reflector.getRenderTarget().setSize(size, size)
+      blurPass.setSize(size)
       material.uniforms.uBlur.value = high ? style.blur : style.blur * 1.35
       style.setLookQuality?.(high)
     },
@@ -172,6 +287,7 @@ export function createLookBoard(style: LookBoardStyle): LookBoard {
     },
     dispose() {
       boardTexture.dispose()
+      blurPass.dispose()
       reflector.dispose()
       group.traverse((obj) => {
         if (!(obj instanceof THREE.Mesh)) return
@@ -189,6 +305,7 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
     uniforms: {
       color: { value: null },
       tDiffuse: { value: null },
+      tSoft: { value: null },
       textureMatrix: { value: null },
       boardMap: { value: boardMap },
       uReflect: { value: style.reflect },
@@ -214,6 +331,7 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
     `,
     fragmentShader: /* glsl */ `
       uniform sampler2D tDiffuse;
+      uniform sampler2D tSoft;
       uniform sampler2D boardMap;
       uniform float uReflect;
       uniform float uRough;
@@ -225,24 +343,6 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
       varying vec4 vReflectUv;
       varying vec2 vBoardUv;
       varying vec3 vWorld;
-
-      vec3 sampleReflect(vec4 uv, float blur) {
-        vec3 centre = texture2DProj(tDiffuse, uv).rgb;
-        if (blur < 0.001) return centre;
-        vec2 texel = vec2(blur) / max(uv.w, 0.0001);
-        // A ring, not an axis-aligned cross. The old four taps stamped every
-        // bright highlight as a white plus, with a leftover dot in the middle.
-        vec3 sum = centre * 2.0;
-        sum += texture2DProj(tDiffuse, uv + vec4(texel.x * 0.92, texel.y * 0.38, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv + vec4(-texel.x * 0.92, -texel.y * 0.38, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv + vec4(texel.x * 0.38, -texel.y * 0.92, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv + vec4(-texel.x * 0.38, texel.y * 0.92, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv + vec4(texel.x * 0.62, texel.y * 0.62, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv + vec4(-texel.x * 0.62, -texel.y * 0.62, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv + vec4(texel.x * 0.62, -texel.y * 0.62, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv + vec4(-texel.x * 0.62, texel.y * 0.62, 0.0, 0.0)).rgb;
-        return sum / 10.0;
-      }
 
       void main() {
         vec4 painted = texture2D(boardMap, vBoardUv);
@@ -258,15 +358,25 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         // reflection on one colour reads as a checker when the camera drops.
         // Frosted squares scatter a little more. Polished squares stay sharp.
         float scatter = uBlur + frost * 0.012;
-        vec3 refl = sampleReflect(vReflectUv, scatter);
+        // The soft target is a full Gaussian of the mirror. Walnut uses it
+        // completely, so a sharp highlight cannot leak back in as a white dot.
+        float softness = uBlur > 0.004 ? 1.0 : clamp(scatter * 90.0, 0.0, 1.0);
+        vec3 sharp = texture2DProj(tDiffuse, vReflectUv).rgb;
+        vec3 softened = texture2DProj(tSoft, vReflectUv).rgb;
+        vec3 refl = mix(sharp, softened, softness);
         vec3 viewDir = normalize(cameraPosition - vWorld);
+        float facing = max(viewDir.y, 0.0);
         // Schlick-style rise at grazing angles. Light and dark pieces use the same mix,
         // and the reflected colour is not tinted by the board.
-        float fresnel = pow(1.0 - max(viewDir.y, 0.0), uFresnel);
+        float fresnel = pow(1.0 - facing, uFresnel);
+        // A contact camera still sees a lot of the square. Lift the mirror there
+        // so a dark piece reflects dark, and leave the playing angle on the base mix.
+        float graze = smoothstep(0.28, 0.62, 1.0 - facing);
+        float fresnelMix = max(fresnel, graze);
         // At a low angle the polish has to carry the piece, not the board paint.
-        // A 0.9 cap left a dark reflection mixed with pale glass, so a smoky
-        // piece reflected as a clear grey ghost.
-        float mirror = mix(uReflect, min(uReflect + 0.46, 0.98), fresnel);
+        // Mixing a dark reflection back into pale glass made a smoky piece
+        // reflect as a clear grey ghost.
+        float mirror = mix(uReflect, min(uReflect + 0.46, 0.98), fresnelMix);
         mirror *= 1.0 - uRough * 0.28;
         mirror = mix(mirror, min(0.98, mirror + uDarkMirror), smoked);
         vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.98));
