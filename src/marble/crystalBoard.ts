@@ -62,7 +62,7 @@ export function crystalBoard(): LookBoard {
     frost: 0.14,
     darkMirror: 0.05,
     stableGlass: true,
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.34,
     frame: glass,
     lip: bevel,
     showFrame: false,
