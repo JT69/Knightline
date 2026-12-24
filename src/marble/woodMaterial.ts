@@ -55,7 +55,7 @@ export function createWoodMaterial(kind: WoodKind, high: boolean, seed: number):
     normalMap,
     // Fine enough that the polish stays deep. A stronger normal turns the
     // highlights into vertical streaks instead of grain.
-    normalScale: new THREE.Vector2(0.34, 0.34),
+    normalScale: new THREE.Vector2(0.36, 0.36),
     roughness: 0.028,
     metalness: 0,
     clearcoat: 1,
