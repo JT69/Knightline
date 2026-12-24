@@ -39,6 +39,9 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   // A dark surround keeps the walnut from washing out in the board reflection.
   scene.background = new THREE.Color(options.look === 'crystal' ? 0x070809 : 0x241c16)
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80)
+  // The glass body sits on layer 1. The playing camera sees it, and the mirror
+  // camera stays on layer 0 so the slab cannot feed the board back into itself.
+  if (options.look === 'crystal') camera.layers.enable(1)
   const rig = createCameraRig(camera)
   rig.setSide(options.orientation)
 
@@ -458,11 +461,15 @@ function addGlassBody(group: THREE.Group, glass: THREE.Material, lip: THREE.Mate
   const slab = new THREE.Mesh(new THREE.BoxGeometry(8.86, 1.28, 8.86), glass)
   slab.position.y = -0.66
   slab.receiveShadow = true
+  // Layer 1 keeps the slab out of the mirror. A low camera otherwise reflects
+  // the slab's view of the board, and that feedback paints a checker on the glass.
+  slab.layers.set(1)
   body.add(slab)
 
   const add = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
     mesh.position.set(x, y, z)
+    mesh.layers.set(1)
     body.add(mesh)
   }
   // A thin polished chamfer. A wide bright border reads as plastic.
