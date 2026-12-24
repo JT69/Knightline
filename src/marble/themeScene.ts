@@ -415,12 +415,12 @@ function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // At the playing angle the smoked and frosted faces stay visible. The mirror
     // rises as the camera drops, so pieces still meet their reflections.
-    reflect: 0.38,
+    reflect: 0.5,
     rough: 0.0,
-    fresnel: 1.45,
+    fresnel: 1.35,
     blur: 0.00003,
-    frost: 0.28,
-    darkMirror: 0.18,
+    frost: 0.22,
+    darkMirror: 0.2,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
     shadowOpacity: 0.05,
@@ -433,7 +433,7 @@ function crystalBoard(): LookBoard {
         // Tone mapping drops the smoked face toward black and lifts the frost
         // toward paper. Paint both faces lighter and closer so the board reads
         // as smoked glass against frosted glass, not a black-and-white checker.
-        squareCtx.fillStyle = dark ? '#8ea09c' : '#d5ddd9'
+        squareCtx.fillStyle = dark ? '#b4c2be' : '#c8d1cd'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
