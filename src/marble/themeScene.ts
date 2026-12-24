@@ -47,6 +47,16 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
 
   if (options.look === 'ebony') await loadWalnutAssets()
   const board = options.look === 'crystal' ? crystalBoard() : ebonyBoard()
+  if (options.look === 'crystal') {
+    // Reflector clones the playing camera, including layer 1. Keep the mirror on
+    // the base layer so the glass body cannot reflect the board back into itself.
+    const reflector = board.reflector
+    const renderMirror = reflector.onBeforeRender
+    reflector.onBeforeRender = function (renderer, mirrorScene, viewCamera) {
+      reflector.getReflectionCamera(viewCamera).layers.mask = 1
+      renderMirror.call(reflector, renderer, mirrorScene, viewCamera)
+    }
+  }
   scene.add(board.group)
 
   const hemi = new THREE.HemisphereLight(
