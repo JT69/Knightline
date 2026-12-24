@@ -48,28 +48,27 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
   const dark = color === 'b'
   // Thickness is local. Three multiplies by the mesh scale, so divide the world ray first.
   // Enough body that the piece reads as glass, short enough that the board stays visible.
-  const worldThickness = dark ? 0.34 : 0.22
+  const worldThickness = dark ? 0.34 : 0.16
   const material = new THREE.MeshPhysicalMaterial({
     // Smoke stays grey glass, not black plastic. Clear stays colourless.
     color: dark ? 0x454b4e : 0xffffff,
     metalness: 0,
     roughness: high ? 0.0 : 0.01,
-    // Open enough that the board stays visible through the glass. Fully open
-    // clear glass matched the slab and the Staunton outline disappeared.
-    transmission: high ? (dark ? 0.8 : 0.94) : dark ? 0.74 : 0.91,
+    // Open glass. The board and the far pieces stay visible through the clear set.
+    // A white wash hid that and turned the Staunton shapes into frosted plastic.
+    transmission: high ? (dark ? 0.82 : 0.985) : dark ? 0.76 : 0.95,
     thickness: worldThickness / MODEL_SCALE,
-    ior: dark ? 1.68 : 1.82,
-    dispersion: high ? (dark ? 0.06 : 0.22) : 0,
+    ior: dark ? 1.68 : 1.76,
+    dispersion: high ? (dark ? 0.06 : 0.18) : 0,
     transparent: false,
     opacity: 1,
-    // Enough environment for a facet flash. Past this the clear body washes white.
-    envMapIntensity: dark ? 1.18 : 2.08,
+    // Facet flash comes from the windows. A high environment fill washed the clear body white.
+    envMapIntensity: dark ? 1.18 : 1.48,
     clearcoat: dark ? 0.96 : 1,
-    clearcoatRoughness: high ? 0.01 : 0.024,
+    clearcoatRoughness: high ? 0.008 : 0.02,
     attenuationColor: new THREE.Color(dark ? 0x2c3134 : 0xffffff),
-    // White attenuation stays colourless. A shorter path gives the clear body
-    // an edge without turning it grey or milky.
-    attenuationDistance: dark ? 2.1 : 7.5,
+    // White attenuation stays colourless. A long path keeps the clear body open.
+    attenuationDistance: dark ? 2.1 : 18,
     flatShading: true,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
@@ -82,11 +81,11 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
       `
       float crystalFacing = saturate(dot(normal, normalize(vViewPosition)));
       float crystalRim = pow(1.0 - crystalFacing, 7.6);
-      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.34' : '0.86'};
+      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.34' : '0.46'};
       #include <opaque_fragment>
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-34' : 'crystal-clear-glass-34')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-35' : 'crystal-clear-glass-35')
   return material
 }
