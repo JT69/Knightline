@@ -15,15 +15,21 @@ Lighting
 - Processing: Jarod Guest
 - Source: https://polyhaven.com/a/qwantani_noon_puresky
 - Licence: CC0 1.0, https://polyhaven.com/license
+- Use: Day Marble only. Ebony and Ivory and Crystal use studio environments made for Knightline.
 
 Marble maps, ambientCG, CC0, https://docs.ambientcg.com/license/
 - Marble 004, bright white marble, https://ambientcg.com/view?id=Marble004
 - Marble 016, black marble with pale veins, https://ambientcg.com/view?id=Marble016
 - The maps were recompressed for the game download. ambientCG assets are CC0 and do not require attribution. Credits are included here.
 
+Walnut maps, Poly Haven, CC0, https://polyhaven.com/license
+- Black Walnut Veneer 01, https://polyhaven.com/a/black_walnut_veneer_01
+- Black Walnut Veneer 02, https://polyhaven.com/a/black_walnut_veneer_02
+- Use: Ebony and Ivory board. Light squares are Veneer 01, kept close to the photographed walnut sapwood. Dark squares and the frame are Veneer 02, deepened to heartwood, with its normal and roughness maps. Grain stays the photographed straight grain. Loaded only when that board is chosen.
+
 Original work
 - Board layout, stone frame, camera, lighting setup, and the 3D board controls were made for Knightline.
 
 Ebony and Ivory, and Crystal
-- These boards reuse the CC0 chess set model and the CC0 Qwantani Noon HDRI listed above. Crystal pieces and both boards' walnut, ivory, ebony, and glass materials were made for Knightline and do not use third-party textures.
-- The chess set is loaded for Ebony and Ivory only when that board is chosen. Crystal builds its own faceted pieces and does not load the chess set.
+- Both boards reuse the CC0 chess set model. Crystal cuts that Staunton mesh into facets. Ebony and Ivory keep the Staunton mesh and apply ivory and ebony materials made for Knightline.
+- The chess set, and the walnut maps for Ebony and Ivory, load only when that board is chosen.

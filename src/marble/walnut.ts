@@ -1,77 +1,95 @@
-/** Procedural walnut. Squares crop different windows of one plank, so the grain does not repeat. */
+import * as THREE from 'three'
+import { fetchAsset, marbleUrl } from './assetLoad'
 
-function hash(n: number): number {
-  const x = Math.sin(n * 127.1) * 43758.5453
-  return x - Math.floor(x)
+/** Photographic walnut. Each square crops a different window so the grain does not repeat. */
+
+type WalnutPhotos = {
+  light: HTMLImageElement
+  dark: HTMLImageElement
 }
 
-function noise(x: number, y: number): number {
-  const x0 = Math.floor(x)
-  const y0 = Math.floor(y)
-  const fx = x - x0
-  const fy = y - y0
-  const sx = fx * fx * (3 - 2 * fx)
-  const sy = fy * fy * (3 - 2 * fy)
-  const n00 = hash(x0 * 19.1 + y0 * 47.7)
-  const n10 = hash((x0 + 1) * 19.1 + y0 * 47.7)
-  const n01 = hash(x0 * 19.1 + (y0 + 1) * 47.7)
-  const n11 = hash((x0 + 1) * 19.1 + (y0 + 1) * 47.7)
-  return n00 + (n10 - n00) * sx + (n01 - n00) * sy + (n00 - n10 - n01 + n11) * sx * sy
+type FrameMaps = {
+  map: THREE.Texture
+  roughnessMap: THREE.Texture
+  normalMap: THREE.Texture
 }
 
-function fbm(x: number, y: number): number {
-  return noise(x, y) * 0.52 + noise(x * 2.05, y * 2.05) * 0.3 + noise(x * 4.2, y * 4.2) * 0.18
-}
+let photos: WalnutPhotos | null = null
+let frameMaps: FrameMaps | null = null
+let loading: Promise<void> | null = null
 
-function walnutTone(u: number, v: number, dark: boolean): [number, number, number] {
-  const warp = fbm(u * 0.85, v * 0.22) * 2.4
-  const figure = Math.sin((v * 0.55 + fbm(u * 0.4, v * 0.18) * 2.2) * Math.PI) * 0.55
-  const flow = u + warp + figure
-  const late = Math.pow(Math.abs(Math.sin((flow * 5.6 + fbm(flow * 1.4, v * 0.35) * 1.8) * Math.PI)), 0.72)
-  const fine = Math.sin((flow * 18 + warp * 6) * Math.PI) * 0.22
-  const pore = fbm(u * 18, v * 8)
-  const blotch = fbm(u * 0.7, v * 0.45)
-  const band = late * 0.78 + fine + (pore - 0.5) * 0.2 + (blotch - 0.5) * 0.16
-  if (dark) {
-    return [46 + band * 42, 24 + band * 22, 12 + band * 12]
+async function loadImage(path: string): Promise<HTMLImageElement> {
+  const bytes = await fetchAsset(marbleUrl(path))
+  const url = URL.createObjectURL(new Blob([bytes]))
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    return image
+  } finally {
+    URL.revokeObjectURL(url)
   }
-  return [206 + band * 28, 158 + band * 22, 96 + band * 16]
 }
 
-const sheets = new Map<string, HTMLCanvasElement>()
+async function loadTexture(path: string, color: boolean): Promise<THREE.Texture> {
+  const image = await loadImage(path)
+  const texture = new THREE.Texture(image)
+  if (color) texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.anisotropy = 8
+  texture.needsUpdate = true
+  return texture
+}
 
-function walnutSheet(dark: boolean): HTMLCanvasElement {
-  const key = dark ? 'dark' : 'light'
-  const hit = sheets.get(key)
-  if (hit) return hit
-  const size = 1024
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return canvas
-  const image = ctx.createImageData(size, size)
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
-      const [r, g, b] = walnutTone(px / 160, py / 160, dark)
-      const i = (py * size + px) * 4
-      image.data[i] = r
-      image.data[i + 1] = g
-      image.data[i + 2] = b
-      image.data[i + 3] = 255
-    }
+export async function loadWalnutAssets(): Promise<void> {
+  if (photos && frameMaps) return
+  if (loading) return loading
+  loading = (async () => {
+    const [light, dark, map, roughnessMap, normalMap] = await Promise.all([
+      loadImage('maps/walnut_light_diff_1k.jpg'),
+      loadImage('maps/walnut_dark_diff_1k.jpg'),
+      loadTexture('maps/walnut_frame_diff_1k.jpg', true),
+      loadTexture('maps/walnut_frame_rough_1k.jpg', false),
+      loadTexture('maps/walnut_frame_nor_1k.jpg', false),
+    ])
+    photos = { light, dark }
+    map.repeat.set(1.35, 1.35)
+    roughnessMap.repeat.set(1.35, 1.35)
+    normalMap.repeat.set(1.35, 1.35)
+    frameMaps = { map, roughnessMap, normalMap }
+  })()
+  try {
+    await loading
+  } finally {
+    loading = null
   }
-  ctx.putImageData(image, 0, 0)
-  sheets.set(key, canvas)
-  return canvas
 }
 
-export function walnutCrop(file: number, rank: number, sheetSize = 1024, window = 280): { sx: number; sy: number; flip: boolean; turn: number } {
+export function walnutFrameMaps(): FrameMaps {
+  if (!frameMaps) throw new Error('Walnut maps are not loaded')
+  return frameMaps
+}
+
+export function walnutCrop(file: number, rank: number, sheetSize = 1024, window = 300): { sx: number; sy: number; flip: boolean; turn: number } {
   return {
     sx: (file * 173 + rank * 97 + 40) % (sheetSize - window),
     sy: (rank * 151 + file * 61 + 24) % (sheetSize - window),
     flip: (file * 3 + rank * 5) % 2 === 1,
-    turn: (file * 2 + rank * 3) % 4,
+    // Straight grain, varied by crop and an occasional quarter turn.
+    turn: (file + rank * 2) % 4 === 0 ? 1 : 0,
+  }
+}
+
+function gradeSquare(data: Uint8ClampedArray, dark: boolean, file: number, rank: number): void {
+  // The sheets already carry the photographed walnut colour. A small lift keeps
+  // neighbouring squares from looking like the same stamp, without shifting hue.
+  const shift = ((file * 5 + rank * 3) % 7) - 3
+  const lift = dark ? shift * 1.1 : shift * 1.3
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = Math.max(0, Math.min(255, data[i] + lift))
+    data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + lift * 0.96))
+    data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + lift * 0.9))
   }
 }
 
@@ -84,19 +102,42 @@ export function paintWalnutSquare(
   file: number,
   rank: number,
 ): void {
-  const sheet = walnutSheet(dark)
-  const crop = walnutCrop(file, rank, sheet.width)
+  const sheet = dark ? photos?.dark : photos?.light
   ctx.save()
   ctx.beginPath()
   ctx.rect(x, y, cell, cell)
   ctx.clip()
-  ctx.translate(x + cell / 2, y + cell / 2)
-  if (crop.turn) ctx.rotate((crop.turn * Math.PI) / 2)
-  if (crop.flip) ctx.scale(-1, 1)
-  ctx.drawImage(sheet, crop.sx, crop.sy, 280, 280, -cell / 2, -cell / 2, cell, cell)
+  if (!sheet) {
+    ctx.fillStyle = dark ? '#4e2e1c' : '#b08e6c'
+    ctx.fillRect(x, y, cell, cell)
+    ctx.restore()
+    return
+  }
+  const crop = walnutCrop(file, rank, sheet.width)
+  const tile = document.createElement('canvas')
+  tile.width = Math.max(2, Math.round(cell))
+  tile.height = tile.width
+  const tileCtx = tile.getContext('2d')
+  if (!tileCtx) {
+    ctx.restore()
+    return
+  }
+  tileCtx.translate(tile.width / 2, tile.height / 2)
+  if (crop.turn) tileCtx.rotate((crop.turn * Math.PI) / 2)
+  if (crop.flip) tileCtx.scale(-1, 1)
+  tileCtx.drawImage(sheet, crop.sx, crop.sy, 300, 300, -tile.width / 2, -tile.height / 2, tile.width, tile.height)
+  const pixels = tileCtx.getImageData(0, 0, tile.width, tile.height)
+  gradeSquare(pixels.data, dark, file, rank)
+  tileCtx.putImageData(pixels, 0, 0)
+  ctx.drawImage(tile, x, y, cell, cell)
   ctx.restore()
 }
 
 export function disposeWalnutSheets(): void {
-  sheets.clear()
+  photos = null
+  if (!frameMaps) return
+  frameMaps.map.dispose()
+  frameMaps.roughnessMap.dispose()
+  frameMaps.normalMap.dispose()
+  frameMaps = null
 }

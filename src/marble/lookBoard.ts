@@ -7,8 +7,22 @@ export type LookBoardStyle = {
   rough: number
   fresnel: number
   blur: number
+  frost: number
+  /** Extra mirror on the darker squares, used by the glass board. */
+  darkMirror?: number
   frame: THREE.Material
   lip: THREE.Material
+  slab?: THREE.Material
+  slabSize?: { width: number; height: number; y: number }
+  shadowOpacity?: number
+  frameSize?: { width: number; height: number; y: number }
+  /** Clear squares stay open so the glass slab underneath can show through. */
+  glass?: boolean
+  showLip?: boolean
+  /** Crystal builds its own glass body, so the wooden frame box stays off. */
+  showFrame?: boolean
+  /** Width of the raised border. Crystal uses a narrower polished edge. */
+  lipWidth?: number
   paint: (ctx: CanvasRenderingContext2D, size: number, marks: BoardMarks) => void
   setLookQuality?: (high: boolean) => void
 }
@@ -30,7 +44,8 @@ export function createLookBoard(style: LookBoardStyle): LookBoard {
   boardTexture.anisotropy = 8
 
   const reflector = new Reflector(new THREE.PlaneGeometry(8, 8), {
-    clipBias: 0.002,
+    // Keep the clip on the board plane so a reflection meets the piece at its base.
+    clipBias: 0,
     textureWidth: 1024,
     textureHeight: 1024,
     multisample: 4,
@@ -38,34 +53,57 @@ export function createLookBoard(style: LookBoardStyle): LookBoard {
   })
   const material = reflector.material as THREE.ShaderMaterial
   material.uniforms.boardMap.value = boardTexture
+  if (style.glass) {
+    material.transparent = true
+    material.depthWrite = false
+  }
   reflector.rotation.x = -Math.PI / 2
+  // The mirror stays on the board plane so a reflection meets the piece at its base.
+  reflector.position.y = 0
+  reflector.renderOrder = style.glass ? 1 : 0
   group.add(reflector)
 
-  const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(8.02, 8.02), new THREE.ShadowMaterial({ opacity: 0.22 }))
+  const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(8.02, 8.02), new THREE.ShadowMaterial({ opacity: style.shadowOpacity ?? 0.16 }))
   shadowPlane.rotation.x = -Math.PI / 2
-  shadowPlane.position.y = 0.0015
+  shadowPlane.position.y = 0.0012
   shadowPlane.receiveShadow = true
   group.add(shadowPlane)
 
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(8.72, 0.22, 8.72), style.frame)
-  frame.position.y = -0.13
-  frame.receiveShadow = true
-  frame.castShadow = true
-  group.add(frame)
-
-  const lip = new THREE.Group()
-  const addLip = (w: number, d: number, x: number, z: number) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), style.lip)
-    mesh.position.set(x, 0.012, z)
-    mesh.receiveShadow = true
-    mesh.castShadow = true
-    lip.add(mesh)
+  if (style.showFrame !== false) {
+    const frameSize = style.frameSize ?? { width: 8.72, height: 0.22, y: -0.13 }
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(frameSize.width, frameSize.height, frameSize.width), style.frame)
+    frame.position.y = frameSize.y
+    // The frame side sits in the board shadow and goes black. Keep the polish lit.
+    frame.receiveShadow = false
+    frame.castShadow = false
+    group.add(frame)
   }
-  addLip(8.78, 0.36, 0, 4.2)
-  addLip(8.78, 0.36, 0, -4.2)
-  addLip(0.36, 8.04, 4.2, 0)
-  addLip(0.36, 8.04, -4.2, 0)
-  group.add(lip)
+
+  if (style.slab) {
+    const slabSize = style.slabSize ?? { width: 8.18, height: 0.34, y: -0.18 }
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(slabSize.width, slabSize.height, slabSize.width), style.slab)
+    slab.position.y = slabSize.y
+    slab.receiveShadow = true
+    group.add(slab)
+  }
+
+  if (style.showLip !== false) {
+    const lip = new THREE.Group()
+    const addLip = (w: number, d: number, x: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), style.lip)
+      mesh.position.set(x, 0.012, z)
+      mesh.receiveShadow = true
+      mesh.castShadow = true
+      lip.add(mesh)
+    }
+    const lipWidth = style.lipWidth ?? 0.36
+    const lipOuter = 4 + lipWidth
+    addLip(lipOuter * 2, lipWidth, 0, 4 + lipWidth / 2)
+    addLip(lipOuter * 2, lipWidth, 0, -(4 + lipWidth / 2))
+    addLip(lipWidth, 8, lipOuter - lipWidth / 2, 0)
+    addLip(lipWidth, 8, -(lipOuter - lipWidth / 2), 0)
+    group.add(lip)
+  }
 
   const marks = new THREE.Group()
   group.add(marks)
@@ -157,6 +195,9 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
       uRough: { value: style.rough },
       uFresnel: { value: style.fresnel },
       uBlur: { value: style.blur },
+      uFrost: { value: style.frost },
+      uGlass: { value: style.glass ? 1 : 0 },
+      uDarkMirror: { value: style.darkMirror ?? 0 },
     },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix;
@@ -178,6 +219,9 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
       uniform float uRough;
       uniform float uFresnel;
       uniform float uBlur;
+      uniform float uFrost;
+      uniform float uGlass;
+      uniform float uDarkMirror;
       varying vec4 vReflectUv;
       varying vec2 vBoardUv;
       varying vec3 vWorld;
@@ -195,13 +239,32 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
 
       void main() {
         vec3 board = texture2D(boardMap, vBoardUv).rgb;
-        vec3 refl = sampleReflect(vReflectUv, uBlur);
+        float luma = dot(board, vec3(0.299, 0.587, 0.114));
+        // Frost the brighter squares. Dark smoked glass stays clearer.
+        float frost = uFrost * smoothstep(0.38, 0.72, luma);
+        vec3 refl = sampleReflect(vReflectUv, uBlur + frost * 0.008);
         vec3 viewDir = normalize(cameraPosition - vWorld);
+        // Schlick-style rise at grazing angles. Light and dark pieces use the same mix,
+        // and the reflected colour is not tinted by the board.
         float fresnel = pow(1.0 - max(viewDir.y, 0.0), uFresnel);
-        float mirror = mix(uReflect * 0.45, min(uReflect + 0.42, 0.92), fresnel);
-        mirror *= 1.0 - uRough * 0.72;
+        float mirror = mix(uReflect, min(uReflect + 0.48, 0.92), fresnel);
+        mirror *= 1.0 - uRough * 0.42;
+        mirror *= 1.0 - frost * 0.28;
+        // Smoked squares stay a sharper mirror than the frosted ones.
+        float smoked = 1.0 - smoothstep(0.16, 0.42, luma);
+        mirror = mix(mirror, min(0.9, mirror + uDarkMirror), smoked);
         vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.9));
-        gl_FragColor = vec4(color, 1.0);
+        float alpha = 1.0;
+        if (uGlass > 0.5) {
+          // Smoked squares stay open enough to show the glass body.
+          // Frosted squares stay milky. Reflection is the scene, not a board tint.
+          float clear = 1.0 - smoothstep(0.18, 0.46, luma);
+          mirror = mix(mirror, min(0.86, mirror + 0.16), clear);
+          color = mix(board, refl, clamp(mirror, 0.0, 0.84));
+          alpha = mix(0.96, 0.58, clear);
+          alpha = max(alpha, 0.52);
+        }
+        gl_FragColor = vec4(color, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -225,18 +288,22 @@ export function drawLookCoordinate(
   const nearRank = orientation === 'white' ? rank === 0 : rank === 7
   const nearFile = orientation === 'white' ? file === 0 : file === 7
   if (!nearRank && !nearFile) return
+  // The board plane shows this canvas rotated 180 degrees for White, so the
+  // glyphs are painted upside down and land upright for the side that is playing.
+  const flip = orientation === 'white'
   ctx.fillStyle = darkSquare ? lightInk : darkInk
   ctx.font = `700 ${Math.round(cell * 0.22)}px sans-serif`
-  ctx.textBaseline = 'bottom'
-  if (nearRank) {
-    ctx.textAlign = 'right'
-    ctx.fillText(square[0] ?? '', x + cell - 10, y + cell - 8)
+  const stamp = (text: string, tx: number, ty: number) => {
+    ctx.save()
+    ctx.translate(tx, ty)
+    if (flip) ctx.rotate(Math.PI)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, 0, 0)
+    ctx.restore()
   }
-  if (nearFile) {
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'top'
-    ctx.fillText(square[1] ?? '', x + 10, y + 8)
-  }
+  if (nearRank) stamp(square[0] ?? '', x + cell - cell * 0.16, y + cell - cell * 0.16)
+  if (nearFile) stamp(square[1] ?? '', x + cell * 0.16, y + cell * 0.16)
 }
 
 export function paintSquareMarks(

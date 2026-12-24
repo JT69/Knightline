@@ -33,21 +33,22 @@ function configure(texture: THREE.CanvasTexture, kind: WoodKind, color: boolean)
   texture.wrapS = THREE.RepeatWrapping
   texture.wrapT = THREE.RepeatWrapping
   texture.anisotropy = 8
-  texture.repeat.set(kind === 'ivory' ? 2.2 : 2.6, kind === 'ivory' ? 3.1 : 3.4)
+  texture.repeat.set(kind === 'ivory' ? 1.4 : 1.7, kind === 'ivory' ? 2.2 : 2.3)
   return texture
 }
 
 function grainAt(kind: WoodKind, x: number, y: number): number {
-  const ivory = kind === 'ivory'
-  const u = x / 34
-  const v = y / 34
-  const warp = fbm(u * 0.42, v * 0.12) * 3.1
-  const grain = Math.sin((u * 6.2 + warp * 4.2 + fbm(u * 1.1, v * 0.22) * 2.1) * Math.PI)
-  const fine = Math.sin((u * 19 + warp * 6.2) * Math.PI)
-  if (!ivory) return grain * 0.82 + fine * 0.3
-  // Aged ivory keeps only faint growth lines. Strong stripes read as pale wood.
-  const schreger = Math.sin((u * 1.6 + v * 5.2 + warp * 0.4) * Math.PI)
-  return grain * 0.4 + fine * 0.1 + schreger * 0.16
+  const u = x / 28
+  const v = y / 28
+  if (kind === 'ivory') {
+    // Ivory keeps only faint Schreger lines, not wood rings.
+    const warp = fbm(u * 0.2, v * 0.08) * 0.6
+    return Math.sin((u * 0.7 + v * 3.4 + warp) * Math.PI) * 0.22
+  }
+  const warp = fbm(u * 0.28, v * 0.08) * 1.4
+  const grain = Math.sin((u * 9.5 + warp * 2.4) * Math.PI)
+  const fine = Math.sin((u * 28 + warp * 3.2) * Math.PI)
+  return grain * 0.55 + fine * 0.45
 }
 
 function paint(kind: WoodKind): { color: HTMLCanvasElement; rough: HTMLCanvasElement; normal: HTMLCanvasElement } {
@@ -72,19 +73,20 @@ function paint(kind: WoodKind): { color: HTMLCanvasElement; rough: HTMLCanvasEle
       height[y * size + x] = band
       const i = (y * size + x) * 4
       if (ivory) {
-        colorImage.data[i] = clamp(216 + band * 18)
-        colorImage.data[i + 1] = clamp(186 + band * 14)
-        colorImage.data[i + 2] = clamp(138 + band * 11)
-        const r = clamp(22 + Math.abs(band) * 10)
+        colorImage.data[i] = 243
+        colorImage.data[i + 1] = 230
+        colorImage.data[i + 2] = 208
+        const r = clamp(28 + Math.abs(band) * 8)
         roughImage.data[i] = r
         roughImage.data[i + 1] = r
         roughImage.data[i + 2] = r
       } else {
-        const lift = (band * 0.5 + 0.5) * 70
-        colorImage.data[i] = clamp(4 + lift)
-        colorImage.data[i + 1] = clamp(3 + lift * 0.52)
-        colorImage.data[i + 2] = clamp(2 + lift * 0.28)
-        const r = clamp(14 + Math.abs(band) * 34)
+        // Neutral near-black. Fine grain lifts the highlight, with no blue or purple cast.
+        const lift = (band * 0.5 + 0.5) * 22
+        colorImage.data[i] = clamp(7 + lift)
+        colorImage.data[i + 1] = clamp(6.6 + lift * 0.97)
+        colorImage.data[i + 2] = clamp(6.2 + lift * 0.93)
+        const r = clamp(6 + Math.abs(band) * 14)
         roughImage.data[i] = r
         roughImage.data[i + 1] = r
         roughImage.data[i + 2] = r
@@ -93,7 +95,7 @@ function paint(kind: WoodKind): { color: HTMLCanvasElement; rough: HTMLCanvasEle
       roughImage.data[i + 3] = 255
     }
   }
-  const strength = ivory ? 0.38 : 3.1
+  const strength = ivory ? 0.22 : 0.55
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const left = height[y * size + ((x + size - 1) % size)]
