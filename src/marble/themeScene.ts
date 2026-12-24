@@ -453,7 +453,9 @@ function crystalBoard(): LookBoard {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, _dark) => {
         // One glass value on both faces. Frost is a surface treatment in the
         // shader, not a lighter paint, so the slab does not turn back into a checker.
-        squareCtx.fillStyle = '#c9cecc'
+        // A shade deeper than the clear pieces, so the colourless glass keeps
+        // an outline on the slab. Both faces stay the same value.
+        squareCtx.fillStyle = '#b7bcbb'
         squareCtx.fillRect(x, y, cell, cell)
         // A hairline joint, faint enough that the slab stays one piece of glass.
         squareCtx.strokeStyle = 'rgba(70,76,78,0.18)'
