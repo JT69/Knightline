@@ -21,12 +21,12 @@ export async function loadCrystalPieces(): Promise<LookPieces> {
       // The Staunton mesh is only about 0.06 units tall, so the plane shift stays tiny.
       const once = subdivideCrystal(raw)
       const dense = type === 'n' ? once : subdivideCrystal(once)
-      // Lead crystal is cut. Shallower panels keep the Staunton curve, and 40
-      // sectors still catch a hard flash without turning the piece into a ribbed bottle.
-      const cut = type === 'n' ? dense : fluteCrystal(dense, 40, 0.28, 0.008)
+      // Lead crystal is cut. The panels stay shallow enough for the Staunton
+      // curve, and deep enough that a facet still catches a flash on the phone.
+      const cut = type === 'n' ? dense : fluteCrystal(dense, 44, 0.34, 0.009)
       const faceted = type === 'n'
-        ? facetCrystal(dense, 6.2, 0, 0.00022)
-        : facetCrystal(cut, 6.4, 40, 0.00028, 0.011)
+        ? facetCrystal(dense, 6.0, 0, 0.00024)
+        : facetCrystal(cut, 6.2, 44, 0.0003, 0.009)
       if (cut !== dense) cut.dispose()
       if (dense !== once) once.dispose()
       dense.dispose()
@@ -48,44 +48,43 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
   const dark = color === 'b'
   // Thickness is local. Three multiplies by the mesh scale, so divide the world ray first.
   // Enough body that the piece reads as glass, short enough that the board stays visible.
-  const worldThickness = dark ? 0.36 : 0.26
+  const worldThickness = dark ? 0.4 : 0.3
   const material = new THREE.MeshPhysicalMaterial({
     // Smoke stays grey glass, not black plastic. Clear stays colourless.
-    // A lighter smoke colour lets the board show through the body.
-    color: dark ? 0x6f7578 : 0xffffff,
+    color: dark ? 0x5c6266 : 0xffffff,
     metalness: 0,
-    roughness: high ? 0.0 : 0.02,
-    // Open enough that the board and the opposing pieces stay visible through the glass.
-    transmission: high ? (dark ? 0.86 : 1) : dark ? 0.74 : 0.92,
+    roughness: high ? 0.0 : 0.016,
+    // Open enough that the board shows through, closed enough that the
+    // Staunton silhouette still reads on the grey slab.
+    transmission: high ? (dark ? 0.82 : 0.94) : dark ? 0.7 : 0.88,
     thickness: worldThickness / MODEL_SCALE,
-    ior: dark ? 1.64 : 1.7,
-    dispersion: high ? (dark ? 0.08 : 0.18) : 0,
+    ior: dark ? 1.68 : 1.76,
+    dispersion: high ? (dark ? 0.1 : 0.2) : 0,
     transparent: false,
     opacity: 1,
-    // A strong environment turns the facets into chrome. Keep enough for a flash,
-    // and let transmission carry the body.
-    envMapIntensity: dark ? 0.72 : 0.95,
-    clearcoat: 0.72,
-    clearcoatRoughness: high ? 0.02 : 0.04,
-    attenuationColor: new THREE.Color(dark ? 0x3e4446 : 0xffffff),
-    attenuationDistance: dark ? 2.6 : 18,
+    // Enough environment for a facet flash. Past this the panels turn chrome.
+    envMapIntensity: dark ? 1.55 : 1.95,
+    clearcoat: 1,
+    clearcoatRoughness: high ? 0.012 : 0.026,
+    attenuationColor: new THREE.Color(dark ? 0x2e3336 : 0xeef2f2),
+    attenuationDistance: dark ? 2.15 : 9.2,
     flatShading: true,
-    specularIntensity: 0.85,
+    specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
     side: THREE.FrontSide,
   })
-  // Facet edges catch a hard flash. Keep the rim narrow so the body stays clear.
+  // Facet edges catch a hard flash. The rim stays narrow so the body stays glass.
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
       float crystalFacing = saturate(dot(normal, normalize(vViewPosition)));
-      float crystalRim = pow(1.0 - crystalFacing, 8.2);
-      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.22' : '0.28'};
+      float crystalRim = pow(1.0 - crystalFacing, 6.2);
+      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.4' : '0.54'};
       #include <opaque_fragment>
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-27' : 'crystal-clear-glass-26')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-29' : 'crystal-clear-glass-29')
   return material
 }
