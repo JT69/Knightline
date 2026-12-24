@@ -435,7 +435,7 @@ function crystalBoard(): LookBoard {
         // Nearly the same glass value on both faces. The frost mask lives in
         // alpha, so the squares stay readable from frost and smoke rather than
         // from a painted checker.
-        squareCtx.fillStyle = dark ? '#a7abad' : '#b0b3b1'
+        squareCtx.fillStyle = dark ? '#a0a4a6' : '#b5b7b5'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
@@ -451,8 +451,8 @@ function crystalBoard(): LookBoard {
           }
         }
         // A faint cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = 'rgba(78,82,84,0.16)'
-        squareCtx.lineWidth = 1.1
+        squareCtx.strokeStyle = 'rgba(70,74,76,0.22)'
+        squareCtx.lineWidth = 1.2
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
         const pixels = squareCtx.getImageData(x, y, cell, cell)
         // 240, not 0. A fully transparent canvas pixel comes back as black.
