@@ -417,11 +417,11 @@ function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // Both faces share the same mirror so the slab reads as one piece of glass.
     // Fresnel still lifts the reflection when the camera drops.
-    reflect: 0.68,
+    reflect: 0.62,
     rough: 0.0,
-    fresnel: 1.35,
+    fresnel: 1.45,
     blur: 0.00004,
-    frost: 0.55,
+    frost: 0.7,
     darkMirror: 0.0,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
@@ -432,34 +432,32 @@ function crystalBoard(): LookBoard {
     showLip: false,
     paint(ctx, size, marks) {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
-        // Luma is separated so the shader can frost only the light squares.
-        // The displayed contrast stays small because both faces share one mirror.
-        squareCtx.fillStyle = dark ? '#7c8284' : '#c8cac8'
+        // Close glass values. The frost mask lives in alpha, so the squares can
+        // stay readable without painting a black-and-white checker.
+        squareCtx.fillStyle = dark ? '#9aa0a2' : '#b7b9b6'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
-          frost.addColorStop(0, 'rgba(236,238,236,0.10)')
-          frost.addColorStop(1, 'rgba(176,180,178,0.06)')
+          frost.addColorStop(0, 'rgba(228,230,228,0.10)')
+          frost.addColorStop(1, 'rgba(168,172,170,0.05)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.fillStyle = 'rgba(228,230,228,0.14)'
-          for (let i = 0; i < 80; i++) {
+          squareCtx.fillStyle = 'rgba(220,222,220,0.12)'
+          for (let i = 0; i < 70; i++) {
             const px = x + ((i * 73 + 19) % Math.max(8, cell - 4))
             const py = y + ((i * 47 + 11) % Math.max(8, cell - 4))
             squareCtx.fillRect(px, py, 1.1, 1.1)
           }
-        } else {
-          const smoke = squareCtx.createLinearGradient(x, y, x + cell, y + cell)
-          smoke.addColorStop(0, 'rgba(214,218,218,0.06)')
-          smoke.addColorStop(0.45, 'rgba(255,255,255,0.015)')
-          smoke.addColorStop(1, 'rgba(48,52,54,0.08)')
-          squareCtx.fillStyle = smoke
-          squareCtx.fillRect(x, y, cell, cell)
         }
         // A cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = dark ? 'rgba(58,62,64,0.34)' : 'rgba(92,96,94,0.28)'
-        squareCtx.lineWidth = 1.5
+        squareCtx.strokeStyle = 'rgba(72,76,78,0.28)'
+        squareCtx.lineWidth = 1.4
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
+        const pixels = squareCtx.getImageData(x, y, cell, cell)
+        // 240, not 0. A fully transparent canvas pixel comes back as black.
+        const alpha = dark ? 255 : 240
+        for (let i = 3; i < pixels.data.length; i += 4) pixels.data[i] = alpha
+        squareCtx.putImageData(pixels, x, y)
       }, '#1c1e20', '#f4f6f5')
     },
   })

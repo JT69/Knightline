@@ -109,9 +109,14 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   addPane(7.6, 0.18, 0x070809, 6.4, 28.4, 29.9, 0, Math.PI)
   addPane(7.6, 0.18, 0x070809, -6.4, 23.6, 29.9, 0, Math.PI)
   addPane(7.6, 0.18, 0x070809, 6.4, 23.6, 29.9, 0, Math.PI)
-  // A ceiling card stays mid grey. A white overhead pane mirrors straight down
-  // into the top view, and a near-black card turns the clear squares into a checker.
-  addPane(8.5, 6.4, 0x3e4244, 0, 16.5, 0, Math.PI / 2, 0)
+  // A wide mid ceiling. The playing surface reflects this, not the black room,
+  // so the glass stays one slab. A small card left most squares reflecting black,
+  // and the square paint then read as a checker.
+  addPane(56, 56, 0x5c6266, 0, 18, 0, Math.PI / 2, 0)
+  // The far ranks reflect behind the board, not the overhead card. A dim wall
+  // there keeps those squares from falling back to the black room.
+  addPane(28, 16, 0x4a5054, 0, 8, 22, 0, Math.PI)
+  addPane(28, 16, 0x484e52, 0, 8, -22, 0, 0)
   addPane(7.2, 8.2, 0xffffff, -22, 14, 0, 0, Math.PI / 2)
   addPane(7.2, 8.2, 0xfff4e6, 22, 14, 0, 0, -Math.PI / 2)
   addPane(0.28, 6.4, 0x070809, 0, 8.8, 16.35, 0, Math.PI)

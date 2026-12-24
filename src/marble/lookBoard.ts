@@ -238,11 +238,15 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
       }
 
       void main() {
-        vec3 board = texture2D(boardMap, vBoardUv).rgb;
+        vec4 painted = texture2D(boardMap, vBoardUv);
+        vec3 board = painted.rgb;
         float luma = dot(board, vec3(0.299, 0.587, 0.114));
-        // Frost the brighter squares. Dark smoked glass stays clearer.
-        // The paints are separated so a last-move tint cannot flip a smoked square.
-        float frost = uFrost * smoothstep(0.68, 0.76, luma);
+        // Crystal marks frosted squares with alpha 240. Alpha 0 would erase the
+        // square colour, because the canvas stores transparent pixels as black.
+        float frostMask = step(painted.a, 0.97);
+        float frost = uFrost * frostMask;
+        // Smoked squares are the ones the frost mask leaves clear.
+        float smoked = uFrost > 0.001 ? (1.0 - frostMask) : (1.0 - smoothstep(0.42, 0.72, luma));
         // A wide frost blur smears the window reflection across the light squares
         // and leaves the smoked squares dark, which reads as a grey checker.
         vec3 refl = sampleReflect(vReflectUv, uBlur + frost * 0.0012);
@@ -253,7 +257,6 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         float mirror = mix(uReflect, min(uReflect + 0.48, 0.92), fresnel);
         mirror *= 1.0 - uRough * 0.42;
         // Both glass faces keep the same mirror. Frost only softens the image.
-        float smoked = 1.0 - smoothstep(0.46, 0.58, luma);
         mirror = mix(mirror, min(0.9, mirror + uDarkMirror), smoked);
         vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.9));
         // A little milk on the frosted squares, after the shared reflection,
