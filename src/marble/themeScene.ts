@@ -152,7 +152,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       studio = createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
-      scene.environmentIntensity = 1.28
+      scene.environmentIntensity = 1.16
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)

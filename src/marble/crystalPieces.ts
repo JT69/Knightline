@@ -48,43 +48,43 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
   const dark = color === 'b'
   // Thickness is local. Three multiplies by the mesh scale, so divide the world ray first.
   // Enough body that the piece reads as glass, short enough that the board stays visible.
-  const worldThickness = dark ? 0.4 : 0.3
+  const worldThickness = dark ? 0.34 : 0.22
   const material = new THREE.MeshPhysicalMaterial({
     // Smoke stays grey glass, not black plastic. Clear stays colourless.
-    color: dark ? 0x5c6266 : 0xffffff,
+    color: dark ? 0x6a7074 : 0xffffff,
     metalness: 0,
-    roughness: high ? 0.0 : 0.016,
-    // Open enough that the board shows through, closed enough that the
-    // Staunton silhouette still reads on the grey slab.
-    transmission: high ? (dark ? 0.82 : 0.94) : dark ? 0.7 : 0.88,
+    roughness: high ? 0.0 : 0.012,
+    // Open enough that the board and the far pieces stay visible through the glass.
+    // A closed body turns the clear set into frosted white on the grey slab.
+    transmission: high ? (dark ? 0.84 : 0.99) : dark ? 0.76 : 0.96,
     thickness: worldThickness / MODEL_SCALE,
-    ior: dark ? 1.68 : 1.76,
-    dispersion: high ? (dark ? 0.1 : 0.2) : 0,
+    ior: dark ? 1.68 : 1.78,
+    dispersion: high ? (dark ? 0.08 : 0.18) : 0,
     transparent: false,
     opacity: 1,
-    // Enough environment for a facet flash. Past this the panels turn chrome.
-    envMapIntensity: dark ? 1.55 : 1.95,
-    clearcoat: 1,
-    clearcoatRoughness: high ? 0.012 : 0.026,
-    attenuationColor: new THREE.Color(dark ? 0x2e3336 : 0xeef2f2),
-    attenuationDistance: dark ? 2.15 : 9.2,
+    // Enough environment for a facet flash. Past this the clear body washes white.
+    envMapIntensity: dark ? 1.28 : 1.48,
+    clearcoat: dark ? 0.94 : 0.88,
+    clearcoatRoughness: high ? 0.014 : 0.028,
+    attenuationColor: new THREE.Color(dark ? 0x3a4043 : 0xf7f8f8),
+    attenuationDistance: dark ? 2.45 : 16,
     flatShading: true,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
     side: THREE.FrontSide,
   })
-  // Facet edges catch a hard flash. The rim stays narrow so the body stays glass.
+  // Facet edges catch a hard flash. The rim stays narrow so the body stays clear.
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
       float crystalFacing = saturate(dot(normal, normalize(vViewPosition)));
-      float crystalRim = pow(1.0 - crystalFacing, 6.2);
-      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.4' : '0.54'};
+      float crystalRim = pow(1.0 - crystalFacing, 7.6);
+      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.28' : '0.36'};
       #include <opaque_fragment>
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-29' : 'crystal-clear-glass-29')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-31' : 'crystal-clear-glass-31')
   return material
 }
