@@ -9,12 +9,12 @@ export function crystalBoard(): LookBoard {
   const glass = new THREE.MeshPhysicalMaterial({
     // A deep polished side. Pale plastic hid the thickness, and a transmissive
     // slab sampled the board from the wrong place.
-    color: 0x6a7a7e,
-    roughness: 0.028,
-    metalness: 0.04,
+    color: 0x3c4c50,
+    roughness: 0.01,
+    metalness: 0.08,
     clearcoat: 1,
-    clearcoatRoughness: 0.016,
-    envMapIntensity: 2.8,
+    clearcoatRoughness: 0.006,
+    envMapIntensity: 3.8,
     transmission: 0,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
@@ -76,7 +76,7 @@ export function crystalBoard(): LookBoard {
           // Smoked glass against polished glass. The two tones stay apart after
           // the mirror mix, so the checker reads at a glance on a phone.
           if (dark) {
-            squareCtx.fillStyle = '#2c3c40'
+            squareCtx.fillStyle = '#3a4c50'
             squareCtx.globalAlpha = 240 / 255
             squareCtx.fillRect(x, y, cell, cell)
             squareCtx.globalAlpha = 1

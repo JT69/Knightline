@@ -73,7 +73,6 @@ function createReflectionBlur(size: number) {
     },
     render(renderer: THREE.WebGLRenderer, source: THREE.Texture, passes: number) {
       const previous = renderer.getRenderTarget()
-      const viewport = renderer.getViewport(new THREE.Vector4())
       const autoClear = renderer.autoClear
       renderer.autoClear = true
       // One texel per step. A wider step lands between texels, and the highlight
@@ -92,8 +91,11 @@ function createReflectionBlur(size: number) {
         renderer.render(scene, camera)
         input = soft.texture
       }
+      // setRenderTarget restores the viewport that belongs to that target.
+      // getViewport() is the canvas size in CSS pixels. Writing it back while
+      // the transmission pass still has its own target bound shrinks the
+      // viewport, and the glass then samples a board drawn into one corner.
       renderer.setRenderTarget(previous)
-      renderer.setViewport(viewport)
       renderer.autoClear = autoClear
     },
     dispose() {
@@ -396,6 +398,15 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
           mirror = polish;
         }
         vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.98));
+        // A low camera can drop a smoked square toward black. Lift only a square
+        // that has actually fallen that far, and stop well below the pale squares
+        // so the checker stays readable.
+        if (uStable > 0.5) {
+          float low = smoothstep(0.58, 0.22, facing);
+          float shade = dot(color, vec3(0.299, 0.587, 0.114));
+          float fallen = 1.0 - smoothstep(0.18, 0.36, shade);
+          color = mix(color, max(color, vec3(0.22, 0.27, 0.28)), low * fallen);
+        }
         float alpha = 1.0;
         gl_FragColor = vec4(color, alpha);
         #include <tonemapping_fragment>

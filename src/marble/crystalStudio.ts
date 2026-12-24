@@ -63,8 +63,7 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   addPane(28, 16, 0x484e52, 0, 8, -22, 0, 0)
   addPane(7.2, 8.2, 0xffffff, -22, 14, 0, 0, Math.PI / 2)
   addPane(7.2, 8.2, 0xfff4e6, 22, 14, 0, 0, -Math.PI / 2)
-  addPane(0.28, 6.4, 0x070809, 0, 8.8, 16.35, 0, Math.PI)
-  addPane(0.28, 6.4, 0x070809, 0, 8.8, -16.35, 0, 0)
+  // No centre mullion on the far wall. A low camera sees that strip as a black post.
   addPane(6.2, 10, 0x08090a, -16.2, 2.4, 9, 0, Math.PI / 2)
   addPane(6.2, 10, 0x090a0b, 16.2, 2.4, -9, 0, -Math.PI / 2)
   addPane(14, 3.2, 0x1a1816, 0, 1.1, -16.2, 0, 0)
