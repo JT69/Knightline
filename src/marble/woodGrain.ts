@@ -83,11 +83,11 @@ function paint(kind: WoodKind): { color: HTMLCanvasElement; rough: HTMLCanvasEle
         roughImage.data[i + 2] = r
       } else {
         // Neutral near-black. Fine grain lifts the highlight, with no blue or purple cast.
-        const lift = (band * 0.5 + 0.5) * 22
-        colorImage.data[i] = clamp(8 + lift)
-        colorImage.data[i + 1] = clamp(7.4 + lift * 0.96)
-        colorImage.data[i + 2] = clamp(6.8 + lift * 0.9)
-        const r = clamp(8 + Math.abs(band) * 16)
+        const lift = (band * 0.5 + 0.5) * 38
+        colorImage.data[i] = clamp(12 + lift)
+        colorImage.data[i + 1] = clamp(11 + lift * 0.96)
+        colorImage.data[i + 2] = clamp(10 + lift * 0.9)
+        const r = clamp(10 + Math.abs(band) * 22)
         roughImage.data[i] = r
         roughImage.data[i + 1] = r
         roughImage.data[i + 2] = r
@@ -96,7 +96,7 @@ function paint(kind: WoodKind): { color: HTMLCanvasElement; rough: HTMLCanvasEle
       roughImage.data[i + 3] = 255
     }
   }
-  const strength = ivory ? 0.22 : 0.52
+  const strength = ivory ? 0.22 : 0.78
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const left = height[y * size + ((x + size - 1) % size)]

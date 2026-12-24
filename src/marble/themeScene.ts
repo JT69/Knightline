@@ -152,7 +152,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       studio = createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
-      scene.environmentIntensity = 1.85
+      scene.environmentIntensity = 1.15
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)
@@ -401,38 +401,39 @@ function crystalBoard(): LookBoard {
   // The side has to stay visible. Full transmission against the dark table
   // erased the thickness, and a white opaque rim read as plastic.
   const glass = new THREE.MeshPhysicalMaterial({
-    color: 0x9aa0a2,
-    roughness: 0.035,
+    color: 0xd5d8d6,
+    roughness: 0.02,
     metalness: 0,
     clearcoat: 1,
-    clearcoatRoughness: 0.02,
-    envMapIntensity: 1.75,
-    // Open enough to read as glass, closed enough that the side stays a visible slab.
-    transmission: 0.64,
-    thickness: 1.55,
+    clearcoatRoughness: 0.012,
+    envMapIntensity: 2.1,
+    // Open glass. The dark table shows through the side, and the polished
+    // chamfer keeps the thickness readable instead of a white plastic rim.
+    transmission: 0.92,
+    thickness: 1.7,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0xb7bcbe),
-    attenuationDistance: 2.2,
+    attenuationColor: new THREE.Color(0xc5cbcc),
+    attenuationDistance: 4.6,
   })
   const lip = new THREE.MeshPhysicalMaterial({
-    color: 0xc5c9c8,
-    roughness: 0.022,
+    color: 0xf2f4f3,
+    roughness: 0.012,
     metalness: 0,
     clearcoat: 1,
-    clearcoatRoughness: 0.014,
-    envMapIntensity: 1.7,
-    transmission: 0.48,
-    thickness: 0.1,
+    clearcoatRoughness: 0.008,
+    envMapIntensity: 2.4,
+    transmission: 0.35,
+    thickness: 0.08,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0xd5d8d6),
-    attenuationDistance: 1.4,
+    attenuationColor: new THREE.Color(0xe7eceb),
+    attenuationDistance: 1.8,
   })
   const board = createLookBoard({
     // Both faces share the same mirror so the slab reads as one piece of glass.
     // Fresnel still lifts the reflection when the camera drops.
-    reflect: 0.74,
+    reflect: 0.62,
     rough: 0.0,
-    fresnel: 1.35,
+    fresnel: 1.55,
     blur: 0.00004,
     // Frost used to mark the light squares. Any difference in scatter or alpha
     // reads as a checker once the camera drops, so both faces stay the same glass.
@@ -440,7 +441,7 @@ function crystalBoard(): LookBoard {
     darkMirror: 0.0,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.04,
     frame: glass,
     lip,
     showFrame: false,
@@ -449,11 +450,11 @@ function crystalBoard(): LookBoard {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
         // One glass value on both faces. Frost is a surface treatment in the
         // shader, not a lighter paint, so the slab does not turn back into a checker.
-        squareCtx.fillStyle = '#c2c5c4'
+        squareCtx.fillStyle = '#b7bcbb'
         squareCtx.fillRect(x, y, cell, cell)
-        // A faint cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = 'rgba(52,56,58,0.34)'
-        squareCtx.lineWidth = 1.2
+        // A hairline joint, faint enough that the slab stays one piece of glass.
+        squareCtx.strokeStyle = 'rgba(78,84,86,0.16)'
+        squareCtx.lineWidth = 1
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
       }, '#1c1e20', '#f4f6f5')
     },

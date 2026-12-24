@@ -50,17 +50,19 @@ export function createWoodMaterial(kind: WoodKind, high: boolean, seed: number):
   roughnessMap.needsUpdate = true
   normalMap.needsUpdate = true
   const material = new THREE.MeshPhysicalMaterial({
-    color: 0x0c0a09,
+    // The grain map already carries the near-black colour. A second dark tint
+    // crushed the pores out of the polish.
+    color: 0xffffff,
     roughnessMap,
     normalMap,
     // Strong enough that the close polish still shows the pores, without
     // turning the highlights into vertical streaks.
-    normalScale: new THREE.Vector2(0.62, 0.62),
-    roughness: 0.028,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughness: 0.04,
     metalness: 0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.012,
-    envMapIntensity: 1.35,
+    clearcoat: 0.82,
+    clearcoatRoughness: 0.028,
+    envMapIntensity: 1.05,
     transmission: 0,
     thickness: 0.2,
     ior: 1.5,
