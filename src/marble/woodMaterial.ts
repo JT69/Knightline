@@ -51,7 +51,7 @@ export function createWoodMaterial(kind: WoodKind, high: boolean, seed: number):
     color: 0x0c0a09,
     roughnessMap,
     normalMap,
-    normalScale: new THREE.Vector2(0.42, 0.42),
+    normalScale: new THREE.Vector2(0.62, 0.62),
     roughness: 0.028,
     metalness: 0,
     clearcoat: 1,

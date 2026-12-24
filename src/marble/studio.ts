@@ -126,8 +126,13 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   // A card behind the far rank. Clear glass needs a tone to transmit. It stays
   // small enough that a low camera still sees the board, and dark enough that
   // it does not become a white bar.
-  addPane(18, 8, 0x4a5456, 0, 3.6, 18, 0, Math.PI)
-  addPane(18, 8, 0x424c4e, 0, 3.6, -18, 0, 0)
+  addPane(18, 8, 0x4c4e50, 0, 3.6, 18, 0, Math.PI)
+  addPane(18, 8, 0x444648, 0, 3.6, -18, 0, 0)
+  // Mid-height strips. Facets at the playing angle catch these, not only the high windows.
+  addPane(0.16, 2.8, 0xffffff, -7.4, 3.2, 8.6, 0, Math.PI)
+  addPane(0.16, 2.8, 0xffffff, 7.4, 3.2, 8.6, 0, Math.PI)
+  addPane(0.16, 2.8, 0xfff8f2, -7.4, 3.2, -8.6, 0, 0)
+  addPane(0.16, 2.8, 0xfff8f2, 7.4, 3.2, -8.6, 0, 0)
   // Bright cards just outside the board, so clear glass has a hard highlight to catch.
   addPane(2.4, 3.6, 0xffffff, -9.6, 3.4, 6.2, 0, Math.PI / 2)
   addPane(2.4, 3.6, 0xfff8f0, 9.6, 3.4, -6.2, 0, -Math.PI / 2)

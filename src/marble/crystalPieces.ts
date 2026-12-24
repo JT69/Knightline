@@ -51,7 +51,7 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
   const worldThickness = dark ? 0.48 : 0.32
   const material = new THREE.MeshPhysicalMaterial({
     // Smoke stays grey glass, not black plastic. Clear stays colourless.
-    color: dark ? 0x5c6864 : 0xffffff,
+    color: dark ? 0x4a4e50 : 0xffffff,
     metalness: 0,
     roughness: high ? 0.0 : 0.015,
     // Open enough that the board and the opposing pieces stay visible through the glass.
@@ -64,8 +64,8 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
     envMapIntensity: dark ? 3.2 : 3.4,
     clearcoat: 1,
     clearcoatRoughness: high ? 0.0 : 0.02,
-    attenuationColor: new THREE.Color(dark ? 0x2c3836 : 0xffffff),
-    attenuationDistance: dark ? 1.15 : 12,
+    attenuationColor: new THREE.Color(dark ? 0x2a2e30 : 0xffffff),
+    attenuationDistance: dark ? 1.05 : 14,
     flatShading: true,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
@@ -83,6 +83,6 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-cut-21' : 'crystal-clear-cut-21')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-cut-22' : 'crystal-clear-cut-22')
   return material
 }

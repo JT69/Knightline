@@ -387,40 +387,41 @@ function crystalBoard(): LookBoard {
   // The side has to stay visible. Full transmission against the dark table
   // erased the thickness, and a white opaque rim read as plastic.
   const glass = new THREE.MeshPhysicalMaterial({
-    color: 0x9aada8,
-    roughness: 0.03,
+    color: 0xc2c6c8,
+    roughness: 0.04,
     metalness: 0,
     clearcoat: 1,
     clearcoatRoughness: 0.02,
-    envMapIntensity: 1.6,
-    transmission: 0.94,
+    envMapIntensity: 2.1,
+    // Open enough to read as glass, closed enough that the side stays a visible slab.
+    transmission: 0.62,
     thickness: 1.45,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0x6d827c),
-    attenuationDistance: 2.4,
+    attenuationColor: new THREE.Color(0x9aa0a2),
+    attenuationDistance: 3.2,
   })
   const lip = new THREE.MeshPhysicalMaterial({
-    color: 0xc5d2ce,
+    color: 0xe4e6e6,
     roughness: 0.02,
     metalness: 0,
     clearcoat: 1,
     clearcoatRoughness: 0.01,
-    envMapIntensity: 1.35,
-    transmission: 0.42,
+    envMapIntensity: 1.8,
+    transmission: 0.28,
     thickness: 0.08,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0xd5e0dc),
+    attenuationColor: new THREE.Color(0xe8eaea),
     attenuationDistance: 1.6,
   })
   const board = createLookBoard({
     // At the playing angle the smoked and frosted faces stay visible. The mirror
     // rises as the camera drops, so pieces still meet their reflections.
-    reflect: 0.5,
+    reflect: 0.46,
     rough: 0.0,
     fresnel: 1.35,
     blur: 0.00003,
-    frost: 0.22,
-    darkMirror: 0.2,
+    frost: 0.2,
+    darkMirror: 0.12,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
     shadowOpacity: 0.05,
@@ -430,15 +431,15 @@ function crystalBoard(): LookBoard {
     showLip: false,
     paint(ctx, size, marks) {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
-        // Tone mapping drops the smoked face toward black and lifts the frost
-        // toward paper. Paint both faces lighter and closer so the board reads
-        // as smoked glass against frosted glass, not a black-and-white checker.
-        squareCtx.fillStyle = dark ? '#b4c2be' : '#c8d1cd'
+        // Tone mapping drops a dark smoked face toward black and a bright frost
+        // toward paper. Paint both faces light and close so the slab reads as
+        // smoked glass against frosted glass, not a black-and-white checker.
+        squareCtx.fillStyle = dark ? '#b7bcbe' : '#c9ccca'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
-          frost.addColorStop(0, 'rgba(255,255,252,0.22)')
-          frost.addColorStop(1, 'rgba(168,182,178,0.16)')
+          frost.addColorStop(0, 'rgba(255,255,252,0.2)')
+          frost.addColorStop(1, 'rgba(176,180,178,0.14)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
           squareCtx.fillStyle = 'rgba(255,255,255,0.1)'
@@ -449,17 +450,17 @@ function crystalBoard(): LookBoard {
           }
         } else {
           const smoke = squareCtx.createLinearGradient(x, y, x + cell, y + cell)
-          smoke.addColorStop(0, 'rgba(226,236,236,0.16)')
+          smoke.addColorStop(0, 'rgba(236,238,238,0.14)')
           smoke.addColorStop(0.45, 'rgba(255,255,255,0.03)')
-          smoke.addColorStop(1, 'rgba(36,48,50,0.1)')
+          smoke.addColorStop(1, 'rgba(40,44,46,0.08)')
           squareCtx.fillStyle = smoke
           squareCtx.fillRect(x, y, cell, cell)
         }
         // A cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = dark ? 'rgba(214,226,226,0.28)' : 'rgba(236,242,240,0.32)'
+        squareCtx.strokeStyle = dark ? 'rgba(220,224,224,0.26)' : 'rgba(240,242,240,0.3)'
         squareCtx.lineWidth = 1.2
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
-      }, '#1a2426', '#f4f7f6')
+      }, '#1c1e20', '#f4f6f5')
     },
   })
   addGlassBody(board.group, glass, lip)

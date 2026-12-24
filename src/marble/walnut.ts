@@ -93,9 +93,11 @@ function gradeSquare(data: Uint8ClampedArray, dark: boolean, file: number, rank:
     let g = data[i + 1] + lift * 0.96
     let b = data[i + 2] + lift * 0.9
     if (!dark) {
-      r = r * 0.9 - 4
-      g = g * 0.88 - 2
-      b = b * 0.84
+      // The pale veneer photographs orange. Keep r > g > b so the square
+      // stays walnut sapwood, and cut the orange without lifting blue into mauve.
+      r = r * 0.86 - 3
+      g = g * 0.85 - 1
+      b = b * 0.88
     }
     data[i] = Math.max(0, Math.min(255, r))
     data[i + 1] = Math.max(0, Math.min(255, g))
