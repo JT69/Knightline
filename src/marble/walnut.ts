@@ -93,11 +93,11 @@ function gradeSquare(data: Uint8ClampedArray, dark: boolean, file: number, rank:
     let g = data[i + 1] + lift * 0.96
     let b = data[i + 2] + lift * 0.9
     if (!dark) {
-      // Keep the photographed grain. Darken Veneer 01 into walnut sapwood and
-      // lift blue a little so the light squares stay brown, not orange or grey.
-      r = r * 0.7 + 4
-      g = g * 0.68 + 2
-      b = b * 0.66 + 6
+      // The light sheet is already walnut sapwood. Keep the photograph, and
+      // only ease the red so a lit square stays brown instead of orange pine.
+      r = r * 0.9 + 2
+      g = g * 0.9 + 1
+      b = b * 0.88 + 3
     } else {
       // Keep the heartwood deep, and hold the photographed brown so the
       // squares do not flatten into grey.

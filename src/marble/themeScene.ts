@@ -29,7 +29,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   if (!renderer.getContext()) throw new Error('WebGL unavailable')
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = options.look === 'crystal' ? 0.96 : 1.04
+  renderer.toneMappingExposure = options.look === 'crystal' ? 1.08 : 1.04
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -152,7 +152,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       studio = createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
-      scene.environmentIntensity = 1.16
+      scene.environmentIntensity = 1.28
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)
@@ -374,9 +374,11 @@ function ebonyBoard(): LookBoard {
   return createLookBoard({
     // Soft polish at the playing angle. Fresnel brings the reflection up when the camera drops.
     // Light and dark pieces use this same mix. The ivory image is simply lighter.
-    reflect: 0.16,
-    rough: 0.36,
-    fresnel: 2.35,
+    // Same polish on every square, so ivory and ebony both leave a reflection.
+    // A lower mix hid the dark pieces once the camera dropped to the base.
+    reflect: 0.24,
+    rough: 0.3,
+    fresnel: 2.15,
     blur: 0.012,
     frost: 0,
     shadowOpacity: 0.14,
@@ -450,13 +452,13 @@ function crystalBoard(): LookBoard {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, _dark) => {
         // One glass value on both faces. Frost is a surface treatment in the
         // shader, not a lighter paint, so the slab does not turn back into a checker.
-        squareCtx.fillStyle = '#b7bcbb'
+        squareCtx.fillStyle = '#c9cecc'
         squareCtx.fillRect(x, y, cell, cell)
         // A hairline joint, faint enough that the slab stays one piece of glass.
-        squareCtx.strokeStyle = 'rgba(78,84,86,0.16)'
+        squareCtx.strokeStyle = 'rgba(70,76,78,0.18)'
         squareCtx.lineWidth = 1
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
-      }, '#1c1e20', '#f4f6f5')
+      }, '#101214', '#f7f8f7')
     },
   })
   addGlassBody(board.group, glass, lip)
