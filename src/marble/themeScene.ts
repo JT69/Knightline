@@ -443,16 +443,16 @@ function crystalBoard(): LookBoard {
           frost.addColorStop(1, 'rgba(196,200,198,0.04)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.fillStyle = 'rgba(228,230,228,0.16)'
-          for (let i = 0; i < 110; i++) {
+          squareCtx.fillStyle = 'rgba(232,234,232,0.28)'
+          for (let i = 0; i < 160; i++) {
             const px = x + ((i * 73 + 19) % Math.max(8, cell - 4))
             const py = y + ((i * 47 + 11) % Math.max(8, cell - 4))
-            squareCtx.fillRect(px, py, 1.2, 1.2)
+            squareCtx.fillRect(px, py, 1.35, 1.35)
           }
         }
         // A faint cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = 'rgba(78,82,84,0.22)'
-        squareCtx.lineWidth = 1.15
+        squareCtx.strokeStyle = 'rgba(70,74,76,0.28)'
+        squareCtx.lineWidth = 1.2
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
         const pixels = squareCtx.getImageData(x, y, cell, cell)
         // 240, not 0. A fully transparent canvas pixel comes back as black.
