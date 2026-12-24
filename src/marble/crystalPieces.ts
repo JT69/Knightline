@@ -48,41 +48,41 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
   const dark = color === 'b'
   // Thickness is local. Three multiplies by the mesh scale, so divide the world ray first.
   // Enough body that the piece reads as glass, short enough that the board stays visible.
-  const worldThickness = dark ? 0.55 : 0.38
+  const worldThickness = dark ? 0.48 : 0.32
   const material = new THREE.MeshPhysicalMaterial({
     // Smoke stays grey glass, not black plastic. Clear stays colourless.
-    color: dark ? 0x4a5552 : 0xf7f8f7,
+    color: dark ? 0x5c6864 : 0xffffff,
     metalness: 0,
-    roughness: high ? 0.0 : 0.02,
-    // Clear enough to see the board, solid enough that the piece is not a ghost outline.
-    transmission: high ? (dark ? 0.58 : 0.9) : dark ? 0.46 : 0.82,
+    roughness: high ? 0.0 : 0.015,
+    // Open enough that the board and the opposing pieces stay visible through the glass.
+    transmission: high ? (dark ? 0.72 : 0.96) : dark ? 0.58 : 0.9,
     thickness: worldThickness / MODEL_SCALE,
-    ior: dark ? 1.68 : 1.76,
-    dispersion: high ? (dark ? 0.06 : 0.18) : 0,
+    ior: dark ? 1.7 : 1.78,
+    dispersion: high ? (dark ? 0.08 : 0.22) : 0,
     transparent: false,
     opacity: 1,
-    envMapIntensity: dark ? 2.6 : 2.35,
+    envMapIntensity: dark ? 2.9 : 3.1,
     clearcoat: 1,
     clearcoatRoughness: high ? 0.0 : 0.02,
-    attenuationColor: new THREE.Color(dark ? 0x24302e : 0xf4f7f6),
-    attenuationDistance: dark ? 0.85 : 6.5,
+    attenuationColor: new THREE.Color(dark ? 0x2c3836 : 0xffffff),
+    attenuationDistance: dark ? 1.15 : 12,
     flatShading: true,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
     side: THREE.FrontSide,
   })
-  // A narrow edge flash. A wide rim turned the pieces into white outlines.
+  // Facet edges catch a hard flash. Keep the rim narrow so the body stays clear.
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
       float crystalFacing = saturate(dot(normal, normalize(vViewPosition)));
-      float crystalRim = pow(1.0 - crystalFacing, 6.2);
-      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.22' : '0.28'};
+      float crystalRim = pow(1.0 - crystalFacing, 7.4);
+      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.34' : '0.42'};
       #include <opaque_fragment>
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-cut-20' : 'crystal-clear-cut-20')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-cut-21' : 'crystal-clear-cut-21')
   return material
 }

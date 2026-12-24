@@ -29,7 +29,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   if (!renderer.getContext()) throw new Error('WebGL unavailable')
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = options.look === 'crystal' ? 1.08 : 1.04
+  renderer.toneMappingExposure = options.look === 'crystal' ? 0.98 : 1.04
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -90,7 +90,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     const sparkKey = new THREE.PointLight(0xffffff, 18, 20, 1.05)
     sparkKey.position.set(1.4, 5.6, -4.0)
     scene.add(sparkKey)
-    const edgeLight = new THREE.DirectionalLight(0xffffff, 1.8)
+    const edgeLight = new THREE.DirectionalLight(0xffffff, 0.7)
     edgeLight.position.set(2.2, 0.8, -6.2)
     scene.add(edgeLight)
   }
@@ -387,77 +387,78 @@ function crystalBoard(): LookBoard {
   // The side has to stay visible. Full transmission against the dark table
   // erased the thickness, and a white opaque rim read as plastic.
   const glass = new THREE.MeshPhysicalMaterial({
-    color: 0xd5dedc,
+    color: 0x9aada8,
+    roughness: 0.03,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 1.6,
+    transmission: 0.94,
+    thickness: 1.45,
+    ior: 1.52,
+    attenuationColor: new THREE.Color(0x6d827c),
+    attenuationDistance: 2.4,
+  })
+  const lip = new THREE.MeshPhysicalMaterial({
+    color: 0xc5d2ce,
     roughness: 0.02,
     metalness: 0,
     clearcoat: 1,
-    clearcoatRoughness: 0.015,
-    envMapIntensity: 2.8,
-    transmission: 0.86,
-    thickness: 1.2,
+    clearcoatRoughness: 0.01,
+    envMapIntensity: 1.35,
+    transmission: 0.42,
+    thickness: 0.08,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0x8ea09c),
-    attenuationDistance: 1.7,
-  })
-  const lip = new THREE.MeshPhysicalMaterial({
-    color: 0xf7faf8,
-    roughness: 0.0,
-    metalness: 0,
-    clearcoat: 1,
-    clearcoatRoughness: 0.0,
-    envMapIntensity: 3.4,
-    transmission: 0.18,
-    thickness: 0.06,
-    ior: 1.52,
-    attenuationColor: new THREE.Color(0xf7faf8),
-    attenuationDistance: 1.2,
+    attenuationColor: new THREE.Color(0xd5e0dc),
+    attenuationDistance: 1.6,
   })
   const board = createLookBoard({
-    // Smoked glass mirrors the pieces. Frosted squares stay softer.
-    reflect: 0.7,
+    // At the playing angle the smoked and frosted faces stay visible. The mirror
+    // rises as the camera drops, so pieces still meet their reflections.
+    reflect: 0.26,
     rough: 0.0,
-    fresnel: 1.05,
-    blur: 0.00002,
-    frost: 0.18,
-    darkMirror: 0.22,
+    fresnel: 1.7,
+    blur: 0.00004,
+    frost: 0.34,
+    darkMirror: 0.16,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.05,
     frame: glass,
     lip,
     showFrame: false,
     showLip: false,
     paint(ctx, size, marks) {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
-        // Smoked glass against frosted glass. Neither square is a flat tile:
-        // the smoked face stays open enough to mirror, the frost stays milky.
-        squareCtx.fillStyle = dark ? '#2a383a' : '#d5ddda'
+        // Smoked glass against frosted glass. The smoked face stays a readable
+        // charcoal, not a black tile, and the frost stays milky rather than paper white.
+        squareCtx.fillStyle = dark ? '#4a5c5e' : '#c5d0cc'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
-          const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.8)
-          frost.addColorStop(0, 'rgba(255,255,252,0.34)')
-          frost.addColorStop(1, 'rgba(168,180,176,0.22)')
+          const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
+          frost.addColorStop(0, 'rgba(255,255,252,0.42)')
+          frost.addColorStop(1, 'rgba(150,166,162,0.28)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.fillStyle = 'rgba(255,255,255,0.16)'
-          for (let i = 0; i < 70; i++) {
+          squareCtx.fillStyle = 'rgba(255,255,255,0.2)'
+          for (let i = 0; i < 90; i++) {
             const px = x + ((i * 73 + 19) % Math.max(8, cell - 4))
             const py = y + ((i * 47 + 11) % Math.max(8, cell - 4))
-            squareCtx.fillRect(px, py, 1.5, 1.5)
+            squareCtx.fillRect(px, py, 1.6, 1.6)
           }
         } else {
           const smoke = squareCtx.createLinearGradient(x, y, x + cell, y + cell)
-          smoke.addColorStop(0, 'rgba(214,228,230,0.34)')
-          smoke.addColorStop(0.42, 'rgba(255,255,255,0.05)')
-          smoke.addColorStop(1, 'rgba(8,14,16,0.28)')
+          smoke.addColorStop(0, 'rgba(214,228,230,0.28)')
+          smoke.addColorStop(0.45, 'rgba(255,255,255,0.04)')
+          smoke.addColorStop(1, 'rgba(12,20,22,0.22)')
           squareCtx.fillStyle = smoke
           squareCtx.fillRect(x, y, cell, cell)
         }
-        // A bright cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = dark ? 'rgba(226,236,238,0.62)' : 'rgba(255,255,255,0.78)'
-        squareCtx.lineWidth = 2.2
+        // A cut line between squares, like a polished glass joint.
+        squareCtx.strokeStyle = dark ? 'rgba(198,214,216,0.45)' : 'rgba(244,248,246,0.55)'
+        squareCtx.lineWidth = 1.6
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
-      }, '#101618', '#f4f7f6')
+      }, '#1a2426', '#f4f7f6')
     },
   })
   addGlassBody(board.group, glass, lip)
@@ -467,8 +468,8 @@ function crystalBoard(): LookBoard {
 function addGlassBody(group: THREE.Group, glass: THREE.Material, lip: THREE.Material): void {
   const body = new THREE.Group()
   // Single slab. The playing surface sits on top, and the sides show the thickness.
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(8.86, 1.16, 8.86), glass)
-  slab.position.y = -0.6
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(8.86, 1.28, 8.86), glass)
+  slab.position.y = -0.66
   slab.receiveShadow = true
   body.add(slab)
 
@@ -477,16 +478,16 @@ function addGlassBody(group: THREE.Group, glass: THREE.Material, lip: THREE.Mate
     mesh.position.set(x, y, z)
     body.add(mesh)
   }
-  // Narrow polished chamfer. A wide white border reads as plastic.
-  add(lip, 8.92, 0.05, 0.08, 0, -0.01, 4.44)
-  add(lip, 8.92, 0.05, 0.08, 0, -0.01, -4.44)
-  add(lip, 0.08, 0.05, 8.8, 4.44, -0.01, 0)
-  add(lip, 0.08, 0.05, 8.8, -4.44, -0.01, 0)
-  // A polished foot keeps the glass thickness readable against the dark table.
-  add(lip, 8.88, 0.036, 0.07, 0, -1.17, 4.42)
-  add(lip, 8.88, 0.036, 0.07, 0, -1.17, -4.42)
-  add(lip, 0.07, 0.036, 8.78, 4.42, -1.17, 0)
-  add(lip, 0.07, 0.036, 8.78, -4.42, -1.17, 0)
+  // A thin polished chamfer. A wide bright border reads as plastic.
+  add(lip, 8.9, 0.028, 0.045, 0, -0.008, 4.435)
+  add(lip, 8.9, 0.028, 0.045, 0, -0.008, -4.435)
+  add(lip, 0.045, 0.028, 8.8, 4.435, -0.008, 0)
+  add(lip, 0.045, 0.028, 8.8, -4.435, -0.008, 0)
+  // A darker glass foot keeps the thickness readable against the table.
+  add(glass, 8.9, 0.05, 0.06, 0, -1.28, 4.43)
+  add(glass, 8.9, 0.05, 0.06, 0, -1.28, -4.43)
+  add(glass, 0.06, 0.05, 8.8, 4.43, -1.28, 0)
+  add(glass, 0.06, 0.05, 8.8, -4.43, -1.28, 0)
   group.add(body)
 }
 
