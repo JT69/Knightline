@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 118">
+  <rect width="160" height="118" fill="#c5d8e8"/>
+  <rect x="14" y="24" width="132" height="80" rx="4" fill="#7aa3be"/>
+  <g transform="translate(26 32)">
+    <rect width="108" height="60" fill="#6ea3c2"/>
+    <g fill="#0d2c44">
+      <rect x="13.5" width="13.5" height="15"/><rect x="40.5" width="13.5" height="15"/><rect x="67.5" width="13.5" height="15"/><rect x="94.5" width="13.5" height="15"/>
+      <rect width="13.5" height="15" y="15"/><rect x="27" width="13.5" height="15" y="15"/><rect x="54" width="13.5" height="15" y="15"/><rect x="81" width="13.5" height="15" y="15"/>
+      <rect x="13.5" width="13.5" height="15" y="30"/><rect x="40.5" width="13.5" height="15" y="30"/><rect x="67.5" width="13.5" height="15" y="30"/><rect x="94.5" width="13.5" height="15" y="30"/>
+      <rect width="13.5" height="15" y="45"/><rect x="27" width="13.5" height="15" y="45"/><rect x="54" width="13.5" height="15" y="45"/><rect x="81" width="13.5" height="15" y="45"/>
+    </g>
+  </g>
+  <polygon points="46,90 54,68 62,74 58,90" fill="#f4fbff" stroke="#d7eefc" stroke-width="1"/>
+  <polygon points="54,68 62,58 70,68 62,74" fill="#d7eefc" stroke="#9ec4de" stroke-width="0.8"/>
+  <polygon points="98,62 108,34 118,46 114,62" fill="#16344c" stroke="#d7eefc" stroke-width="1"/>
+  <polygon points="108,34 118,28 124,40 118,46" fill="#2a5270" stroke="#9ec4de" stroke-width="0.8"/>
+</svg>

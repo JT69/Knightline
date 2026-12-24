@@ -19,7 +19,7 @@ export type ThemeId =
   | 'marble'
   | 'ink'
 export type PieceSetId = 'classic' | 'line' | 'bold' | 'flat' | 'traditional'
-export type BoardViewId = '3d' | 'flat'
+export type BoardViewId = '3d' | 'ebony' | 'crystal' | 'flat'
 export type MoveQuality = 'Book' | 'Best' | 'Good' | 'Inaccuracy' | 'Mistake' | 'Blunder'
 
 export type GameSettings = {

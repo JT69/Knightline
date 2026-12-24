@@ -23,3 +23,7 @@ Marble maps, ambientCG, CC0, https://docs.ambientcg.com/license/
 
 Original work
 - Board layout, stone frame, camera, lighting setup, and the 3D board controls were made for Knightline.
+
+Ebony and Ivory, and Crystal
+- These boards reuse the CC0 chess set model and the CC0 Qwantani Noon HDRI listed above. Crystal pieces and both boards' walnut, ivory, ebony, and glass materials were made for Knightline and do not use third-party textures.
+- The chess set is loaded for Ebony and Ivory only when that board is chosen. Crystal builds its own faceted pieces and does not load the chess set.

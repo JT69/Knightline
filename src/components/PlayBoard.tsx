@@ -3,7 +3,7 @@ import { Chessboard } from 'react-chessboard'
 import type { BoardTheme } from '../data/themes'
 import { pieceRenderers } from '../data/pieceSets'
 import { buildSquareStyles, notationStyles } from '../lib/boardLook'
-import type { BoardViewId } from '../lib/boardView'
+import { isThreeDView, threeDLook, type BoardViewId } from '../lib/boardView'
 import type { BoardOrientation, LastMove, PieceSetId } from '../types'
 import { BoardKeyboard } from './BoardKeyboard'
 
@@ -31,7 +31,8 @@ export type PlayBoardProps = {
 export function PlayBoard(props: PlayBoardProps) {
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
-  const want3d = props.boardView === '3d' && !failed
+  const look = threeDLook(props.boardView)
+  const want3d = isThreeDView(props.boardView) && !failed && look !== null
   const show3d = want3d && ready
 
   const squareStyles = useMemo(
@@ -99,9 +100,11 @@ export function PlayBoard(props: PlayBoardProps) {
           }}
         />
       </div>
-      {want3d ? (
+      {want3d && look ? (
         <Suspense fallback={null}>
           <MarbleBoard
+            key={look}
+            look={look}
             fen={props.fen}
             orientation={props.orientation}
             marks={marks}
@@ -117,7 +120,7 @@ export function PlayBoard(props: PlayBoardProps) {
       {show3d ? (
         <BoardKeyboard fen={props.fen} orientation={props.orientation} selected={props.selected} onSquare={props.onSquare} />
       ) : null}
-      {failed && props.boardView === '3d' ? (
+      {failed && isThreeDView(props.boardView) ? (
         <p className="board-fallback" role="status">
           The 3D board could not load. Showing the flat board.
         </p>

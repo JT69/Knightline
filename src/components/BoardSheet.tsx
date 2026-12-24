@@ -1,4 +1,5 @@
 import { PIECE_SETS, piecePreviewSrc } from '../data/pieceSets'
+import { BoardChoices } from './BoardChoices'
 import { THEMES } from '../data/themes'
 import { swatchStyle } from '../lib/boardLook'
 import type { BoardViewId, PieceSetId, ThemeId } from '../types'
@@ -36,14 +37,7 @@ export function BoardSheet({
           </button>
         </div>
         <h3>Board</h3>
-        <div className="view-row" role="group" aria-label="Board view">
-          <button type="button" className={boardView === '3d' ? 'view-choice is-active' : 'view-choice'} onClick={() => onBoardView('3d')}>
-            3D Day Marble
-          </button>
-          <button type="button" className={boardView === 'flat' ? 'view-choice is-active' : 'view-choice'} onClick={() => onBoardView('flat')}>
-            Flat board
-          </button>
-        </div>
+        <BoardChoices value={boardView} onChange={onBoardView} />
         <h3>Board style</h3>
         <div className="theme-row">
           {THEMES.map((item) => (

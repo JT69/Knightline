@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BoardOrientation } from '../types'
-import type { BoardQuality } from '../lib/boardView'
+import type { BoardQuality, ThreeDLook } from '../lib/boardView'
 import type { BoardMarks } from '../marble/board'
-import { bindMarblePointer, createMarbleScene, type MarbleScene } from '../marble/scene'
+import { bindMarblePointer } from '../marble/pointer'
+import type { MarbleScene } from '../marble/scene'
 
 export type MarbleBoardProps = {
+  look: ThreeDLook
   fen: string
   orientation: BoardOrientation
   marks: BoardMarks
@@ -13,7 +15,7 @@ export type MarbleBoardProps = {
   onFail: () => void
 }
 
-export function MarbleBoard({ fen, orientation, marks, onSquare, onReady, onFail }: MarbleBoardProps) {
+export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, onFail }: MarbleBoardProps) {
   const stageRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<MarbleScene | null>(null)
@@ -47,7 +49,7 @@ export function MarbleBoard({ fen, orientation, marks, onSquare, onReady, onFail
     const fail = () => {
       if (!cancelled) failRef.current()
     }
-    void createMarbleScene({
+    const sceneOptions = {
       canvas,
       orientation: orientationRef.current,
       quality: qualityRef.current,
@@ -60,7 +62,12 @@ export function MarbleBoard({ fen, orientation, marks, onSquare, onReady, onFail
         }
         failRef.current()
       },
-    })
+    }
+    const loading =
+      look === 'marble'
+        ? import('../marble/scene').then((mod) => mod.createMarbleScene(sceneOptions))
+        : import('../marble/themeScene').then((mod) => mod.createThemeScene({ ...sceneOptions, look }))
+    void loading
       .then((scene) => {
         if (cancelled) {
           scene.dispose()
@@ -96,7 +103,7 @@ export function MarbleBoard({ fen, orientation, marks, onSquare, onReady, onFail
       sceneRef.current?.dispose()
       sceneRef.current = null
     }
-  }, [generation])
+  }, [generation, look])
 
   useEffect(() => {
     sceneRef.current?.setPosition(fen, true)

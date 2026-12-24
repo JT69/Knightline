@@ -1,14 +1,26 @@
-export type BoardViewId = '3d' | 'flat'
+export type BoardViewId = '3d' | 'ebony' | 'crystal' | 'flat'
 export type BoardQuality = 'high' | 'smooth'
+export type ThreeDLook = 'marble' | 'ebony' | 'crystal'
 
 export const DEFAULT_BOARD_VIEW: BoardViewId = '3d'
 
 export function parseBoardView(value: unknown): BoardViewId {
-  return value === 'flat' ? 'flat' : DEFAULT_BOARD_VIEW
+  if (value === 'flat' || value === 'ebony' || value === 'crystal' || value === '3d') return value
+  return DEFAULT_BOARD_VIEW
 }
 
 export function isBoardViewId(value: unknown): value is BoardViewId {
-  return value === '3d' || value === 'flat'
+  return value === '3d' || value === 'ebony' || value === 'crystal' || value === 'flat'
+}
+
+export function isThreeDView(value: BoardViewId): boolean {
+  return value !== 'flat'
+}
+
+export function threeDLook(value: BoardViewId): ThreeDLook | null {
+  if (value === '3d') return 'marble'
+  if (value === 'ebony' || value === 'crystal') return value
+  return null
 }
 
 /** The static host answers missing files with the HTML page and status 200. */
