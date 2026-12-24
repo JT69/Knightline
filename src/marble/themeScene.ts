@@ -81,13 +81,13 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     scene.add(backFill)
   }
   if (options.look === 'crystal') {
-    const spark = new THREE.PointLight(0xffffff, 22, 28, 1.15)
+    const spark = new THREE.PointLight(0xffffff, 36, 28, 1.05)
     spark.position.set(3.4, 4.8, 3.2)
     scene.add(spark)
-    const sparkBack = new THREE.PointLight(0xffffff, 14, 26, 1.15)
+    const sparkBack = new THREE.PointLight(0xffffff, 24, 26, 1.05)
     sparkBack.position.set(-3.6, 4.0, -2.4)
     scene.add(sparkBack)
-    const sparkKey = new THREE.PointLight(0xffffff, 18, 20, 1.05)
+    const sparkKey = new THREE.PointLight(0xffffff, 30, 20, 1.0)
     sparkKey.position.set(1.4, 5.6, -4.0)
     scene.add(sparkKey)
     const edgeLight = new THREE.DirectionalLight(0xffffff, 0.7)
@@ -139,7 +139,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       studio = createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
-      scene.environmentIntensity = 1.55
+      scene.environmentIntensity = 1.85
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)
@@ -415,12 +415,12 @@ function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // At the playing angle the smoked and frosted faces stay visible. The mirror
     // rises as the camera drops, so pieces still meet their reflections.
-    reflect: 0.26,
+    reflect: 0.38,
     rough: 0.0,
-    fresnel: 1.7,
-    blur: 0.00004,
-    frost: 0.34,
-    darkMirror: 0.16,
+    fresnel: 1.45,
+    blur: 0.00003,
+    frost: 0.28,
+    darkMirror: 0.18,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
     shadowOpacity: 0.05,
