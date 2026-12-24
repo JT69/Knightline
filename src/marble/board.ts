@@ -298,6 +298,22 @@ function paintBoard(
   texture.needsUpdate = true
 }
 
+/** Which edges carry a glyph, and whether that glyph is painted upside down. */
+export function marbleCoordinateLayout(
+  orientation: 'white' | 'black',
+  file: number,
+  rank: number,
+): { file: boolean; rank: boolean; flip: boolean } {
+  return {
+    rank: orientation === 'white' ? rank === 0 : rank === 7,
+    file: orientation === 'white' ? file === 0 : file === 7,
+    // The board plane shows this canvas rotated 180 degrees. White looks from
+    // the near side, so the glyph is painted upside down and lands upright.
+    // Black looks from the far side, which turns the same canvas upright again.
+    flip: orientation === 'white',
+  }
+}
+
 function drawCoordinate(
   ctx: CanvasRenderingContext2D,
   square: string,
@@ -309,21 +325,32 @@ function drawCoordinate(
   darkSquare: boolean,
   orientation: 'white' | 'black',
 ) {
-  const nearRank = orientation === 'white' ? rank === 0 : rank === 7
-  const nearFile = orientation === 'white' ? file === 0 : file === 7
-  if (!nearRank && !nearFile) return
+  const layout = marbleCoordinateLayout(orientation, file, rank)
+  if (!layout.rank && !layout.file) return
   ctx.fillStyle = darkSquare ? '#f4f1ea' : '#2a241c'
   ctx.font = `700 ${Math.round(cell * 0.22)}px sans-serif`
-  ctx.textBaseline = 'bottom'
-  if (nearRank) {
-    ctx.textAlign = 'right'
-    ctx.fillText(square[0] ?? '', x + cell - 10, y + cell - 8)
+  const stamp = (
+    text: string,
+    tx: number,
+    ty: number,
+    align: CanvasTextAlign,
+    baseline: CanvasTextBaseline,
+  ) => {
+    ctx.save()
+    ctx.translate(tx, ty)
+    if (layout.flip) {
+      ctx.rotate(Math.PI)
+      ctx.textAlign = align === 'right' ? 'left' : align === 'left' ? 'right' : align
+      ctx.textBaseline = baseline === 'bottom' ? 'top' : baseline === 'top' ? 'bottom' : baseline
+    } else {
+      ctx.textAlign = align
+      ctx.textBaseline = baseline
+    }
+    ctx.fillText(text, 0, 0)
+    ctx.restore()
   }
-  if (nearFile) {
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'top'
-    ctx.fillText(square[1] ?? '', x + 10, y + 8)
-  }
+  if (layout.rank) stamp(square[0] ?? '', x + cell - 10, y + cell - 8, 'right', 'bottom')
+  if (layout.file) stamp(square[1] ?? '', x + 10, y + 8, 'left', 'top')
 }
 
 function ring(square: string, color: number, radius: number, thickness = 0.08): THREE.Mesh {
