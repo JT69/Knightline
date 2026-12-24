@@ -52,9 +52,9 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     // the base layer so the glass body cannot reflect the board back into itself.
     const reflector = board.reflector
     const renderMirror = reflector.onBeforeRender
-    reflector.onBeforeRender = function (renderer, mirrorScene, viewCamera) {
+    reflector.onBeforeRender = function (renderer, mirrorScene, viewCamera, geometry, material, group) {
       reflector.getReflectionCamera(viewCamera).layers.mask = 1
-      renderMirror.call(reflector, renderer, mirrorScene, viewCamera)
+      renderMirror.call(reflector, renderer, mirrorScene, viewCamera, geometry, material, group)
     }
   }
   scene.add(board.group)
@@ -447,7 +447,7 @@ function crystalBoard(): LookBoard {
     showFrame: false,
     showLip: false,
     paint(ctx, size, marks) {
-      paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
+      paintSquares(ctx, size, marks, (squareCtx, x, y, cell, _dark) => {
         // One glass value on both faces. Frost is a surface treatment in the
         // shader, not a lighter paint, so the slab does not turn back into a checker.
         squareCtx.fillStyle = '#b7bcbb'
