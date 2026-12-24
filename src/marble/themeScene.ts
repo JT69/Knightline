@@ -451,8 +451,8 @@ function crystalBoard(): LookBoard {
           }
         }
         // A faint cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = 'rgba(70,74,76,0.28)'
-        squareCtx.lineWidth = 1.2
+        squareCtx.strokeStyle = 'rgba(52,56,58,0.40)'
+        squareCtx.lineWidth = 1.35
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
         const pixels = squareCtx.getImageData(x, y, cell, cell)
         // 240, not 0. A fully transparent canvas pixel comes back as black.
