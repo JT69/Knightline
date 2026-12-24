@@ -156,14 +156,16 @@ export function createLookBoard(style: LookBoardStyle): LookBoard {
   })
   const material = reflector.material as THREE.ShaderMaterial
   material.uniforms.boardMap.value = boardTexture
-  const blurPass = createReflectionBlur(1024)
+  // Walnut highlights stay as bright dots unless the mirror is softened across
+  // a wide patch. A quarter-size blur does that without a sparse tap pattern.
+  const blurPass = createReflectionBlur(style.blur > 0.004 ? 256 : 1024)
   material.uniforms.tSoft.value = blurPass.texture
   const renderMirror = reflector.onBeforeRender.bind(reflector)
   reflector.onBeforeRender = function (renderer, mirrorScene, viewCamera, geometry, mirrorMaterial, group) {
     renderMirror(renderer, mirrorScene, viewCamera, geometry, mirrorMaterial, group)
-    // Walnut polish needs a wider soften so piece highlights stay a glow.
+    // Walnut polish needs a wide soften so piece highlights stay a glow.
     // Crystal keeps one pass, and the shader uses that soften only on frost.
-    const passes = material.uniforms.uBlur.value > 0.004 ? 2 : 1
+    const passes = material.uniforms.uBlur.value > 0.004 ? 4 : 1
     blurPass.render(renderer, reflector.getRenderTarget().texture, passes)
     material.uniforms.tSoft.value = blurPass.texture
   }
@@ -246,7 +248,7 @@ export function createLookBoard(style: LookBoardStyle): LookBoard {
     setQuality(high) {
       const size = high ? 1024 : 512
       reflector.getRenderTarget().setSize(size, size)
-      blurPass.setSize(size)
+      blurPass.setSize(style.blur > 0.004 ? Math.max(128, size / 4) : size)
       material.uniforms.uBlur.value = high ? style.blur : style.blur * 1.35
       style.setLookQuality?.(high)
     },
