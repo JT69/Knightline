@@ -29,7 +29,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   if (!renderer.getContext()) throw new Error('WebGL unavailable')
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = options.look === 'crystal' ? 0.98 : 1.04
+  renderer.toneMappingExposure = options.look === 'crystal' ? 0.9 : 1.04
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -52,7 +52,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     options.look === 'crystal' ? 0.28 : 0.38,
   )
   scene.add(hemi)
-  const sun = new THREE.DirectionalLight(options.look === 'crystal' ? 0xffffff : 0xfff6ee, options.look === 'crystal' ? 2.8 : 1.05)
+  const sun = new THREE.DirectionalLight(options.look === 'crystal' ? 0xffffff : 0xfff6ee, options.look === 'crystal' ? 2.2 : 1.05)
   sun.position.set(4.5, 9, 3.5)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -64,7 +64,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   sun.shadow.camera.bottom = -8
   sun.shadow.bias = -0.0004
   scene.add(sun)
-  const rim = new THREE.DirectionalLight(0xffffff, options.look === 'crystal' ? 2.1 : 0.28)
+  const rim = new THREE.DirectionalLight(0xffffff, options.look === 'crystal' ? 1.5 : 0.28)
   rim.position.set(-5, 3.5, -4)
   scene.add(rim)
   if (options.look === 'ebony') {
@@ -387,41 +387,41 @@ function crystalBoard(): LookBoard {
   // The side has to stay visible. Full transmission against the dark table
   // erased the thickness, and a white opaque rim read as plastic.
   const glass = new THREE.MeshPhysicalMaterial({
-    color: 0xc2c6c8,
+    color: 0x5c6264,
     roughness: 0.04,
     metalness: 0,
     clearcoat: 1,
     clearcoatRoughness: 0.02,
-    envMapIntensity: 2.1,
+    envMapIntensity: 1.7,
     // Open enough to read as glass, closed enough that the side stays a visible slab.
-    transmission: 0.62,
-    thickness: 1.45,
+    transmission: 0.58,
+    thickness: 1.55,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0x9aa0a2),
-    attenuationDistance: 3.2,
+    attenuationColor: new THREE.Color(0x3e4446),
+    attenuationDistance: 1.8,
   })
   const lip = new THREE.MeshPhysicalMaterial({
-    color: 0xe4e6e6,
-    roughness: 0.02,
+    color: 0x6e7476,
+    roughness: 0.025,
     metalness: 0,
     clearcoat: 1,
-    clearcoatRoughness: 0.01,
-    envMapIntensity: 1.8,
-    transmission: 0.28,
-    thickness: 0.08,
+    clearcoatRoughness: 0.014,
+    envMapIntensity: 1.6,
+    transmission: 0.36,
+    thickness: 0.1,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0xe8eaea),
-    attenuationDistance: 1.6,
+    attenuationColor: new THREE.Color(0x8a9092),
+    attenuationDistance: 1.2,
   })
   const board = createLookBoard({
-    // At the playing angle the smoked and frosted faces stay visible. The mirror
-    // rises as the camera drops, so pieces still meet their reflections.
-    reflect: 0.6,
+    // Both faces share the same mirror so the slab reads as one piece of glass.
+    // Fresnel still lifts the reflection when the camera drops.
+    reflect: 0.5,
     rough: 0.0,
-    fresnel: 1.35,
-    blur: 0.00003,
-    frost: 0.16,
-    darkMirror: 0.06,
+    fresnel: 1.55,
+    blur: 0.00005,
+    frost: 0.22,
+    darkMirror: 0.0,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
     shadowOpacity: 0.05,
@@ -431,35 +431,34 @@ function crystalBoard(): LookBoard {
     showLip: false,
     paint(ctx, size, marks) {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
-        // Tone mapping drops a dark smoked face toward black and a bright frost
-        // toward paper. Paint both faces light and close so the slab reads as
-        // smoked glass against frosted glass, not a black-and-white checker.
-        // Keep the two faces close. A wide gap reads as a grey checker instead of one glass slab.
-        squareCtx.fillStyle = dark ? '#c0c3c4' : '#c8cbca'
+        // Both faces stay close in value. The frosted squares carry a fine milk,
+        // and the clear squares stay a little smokier, so the slab reads as glass
+        // rather than a grey checker.
+        squareCtx.fillStyle = dark ? '#b0b3b4' : '#b8bab8'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
-          frost.addColorStop(0, 'rgba(255,255,252,0.12)')
-          frost.addColorStop(1, 'rgba(176,180,178,0.08)')
+          frost.addColorStop(0, 'rgba(236,238,236,0.16)')
+          frost.addColorStop(1, 'rgba(168,172,170,0.1)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.fillStyle = 'rgba(255,255,255,0.1)'
-          for (let i = 0; i < 70; i++) {
+          squareCtx.fillStyle = 'rgba(228,230,228,0.22)'
+          for (let i = 0; i < 120; i++) {
             const px = x + ((i * 73 + 19) % Math.max(8, cell - 4))
             const py = y + ((i * 47 + 11) % Math.max(8, cell - 4))
-            squareCtx.fillRect(px, py, 1.4, 1.4)
+            squareCtx.fillRect(px, py, 1.2, 1.2)
           }
         } else {
           const smoke = squareCtx.createLinearGradient(x, y, x + cell, y + cell)
-          smoke.addColorStop(0, 'rgba(236,238,238,0.14)')
-          smoke.addColorStop(0.45, 'rgba(255,255,255,0.03)')
-          smoke.addColorStop(1, 'rgba(40,44,46,0.08)')
+          smoke.addColorStop(0, 'rgba(214,218,218,0.1)')
+          smoke.addColorStop(0.45, 'rgba(255,255,255,0.02)')
+          smoke.addColorStop(1, 'rgba(48,52,54,0.1)')
           squareCtx.fillStyle = smoke
           squareCtx.fillRect(x, y, cell, cell)
         }
         // A cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = dark ? 'rgba(220,224,224,0.26)' : 'rgba(240,242,240,0.3)'
-        squareCtx.lineWidth = 1.2
+        squareCtx.strokeStyle = dark ? 'rgba(78,84,86,0.28)' : 'rgba(92,96,94,0.22)'
+        squareCtx.lineWidth = 1.4
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
       }, '#1c1e20', '#f4f6f5')
     },

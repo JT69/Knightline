@@ -10,17 +10,19 @@ export function createWoodMaterial(kind: WoodKind, high: boolean, seed: number):
     // Ivory is polished cream, not pale timber. Maps with rings read as wood,
     // so the surface stays smooth, with only a soft warmth in the thicker parts.
     const material = new THREE.MeshPhysicalMaterial({
-      color: 0xf0dcc0,
-      roughness: high ? 0.045 : 0.07,
+      color: 0xf3e2c8,
+      roughness: high ? 0.04 : 0.065,
       metalness: 0,
       clearcoat: 1,
-      clearcoatRoughness: high ? 0.028 : 0.045,
-      envMapIntensity: 1.05,
-      transmission: high ? 0.42 : 0.2,
-      thickness: 0.28 / MODEL_SCALE,
+      clearcoatRoughness: high ? 0.024 : 0.04,
+      envMapIntensity: 1.12,
+      // Ivory is only softly translucent. A higher transmission lenses the walnut
+      // grain through the piece and reads as wood rings.
+      transmission: high ? 0.12 : 0.06,
+      thickness: 0.22 / MODEL_SCALE,
       ior: 1.54,
-      attenuationColor: new THREE.Color(0xe8c8a2),
-      attenuationDistance: 1.35,
+      attenuationColor: new THREE.Color(0xf0d2ae),
+      attenuationDistance: 0.85,
       specularIntensity: 1,
       specularColor: new THREE.Color(0xfff6ea),
     })
