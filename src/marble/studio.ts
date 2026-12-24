@@ -112,7 +112,7 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   // A wide mid ceiling. The playing surface reflects this, not the black room,
   // so the glass stays one slab. A small card left most squares reflecting black,
   // and the square paint then read as a checker.
-  addPane(56, 56, 0x5c6266, 0, 18, 0, Math.PI / 2, 0)
+  addPane(56, 56, 0x6a7074, 0, 18, 0, Math.PI / 2, 0)
   // The far ranks reflect behind the board, not the overhead card. A dim wall
   // there keeps those squares from falling back to the black room.
   addPane(28, 16, 0x4a5054, 0, 8, 22, 0, Math.PI)
@@ -141,6 +141,9 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   // Bright cards just outside the board, so clear glass has a hard highlight to catch.
   addPane(2.4, 3.6, 0xffffff, -9.6, 3.4, 6.2, 0, Math.PI / 2)
   addPane(2.4, 3.6, 0xfff8f0, 9.6, 3.4, -6.2, 0, -Math.PI / 2)
+  // A second bright card on each side so a facet can flash at the playing angle.
+  addPane(1.1, 2.2, 0xffffff, -8.4, 2.6, -3.4, 0, Math.PI / 2)
+  addPane(1.1, 2.2, 0xfffaf4, 8.4, 2.6, 3.4, 0, -Math.PI / 2)
   // A dark table under the board. The glass edge needs a dark ground, and a
   // bright card beside it, so the polished side catches a hard highlight.
   const table = new THREE.Mesh(
