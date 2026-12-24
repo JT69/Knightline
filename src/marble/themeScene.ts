@@ -416,7 +416,7 @@ function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // At the playing angle the smoked and frosted faces stay visible. The mirror
     // rises as the camera drops, so pieces still meet their reflections.
-    reflect: 0.52,
+    reflect: 0.6,
     rough: 0.0,
     fresnel: 1.35,
     blur: 0.00003,
