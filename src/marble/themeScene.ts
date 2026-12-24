@@ -29,7 +29,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   if (!renderer.getContext()) throw new Error('WebGL unavailable')
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = options.look === 'crystal' ? 1.02 : 1.04
+  renderer.toneMappingExposure = options.look === 'crystal' ? 0.96 : 1.04
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -388,40 +388,40 @@ function crystalBoard(): LookBoard {
   // The side has to stay visible. Full transmission against the dark table
   // erased the thickness, and a white opaque rim read as plastic.
   const glass = new THREE.MeshPhysicalMaterial({
-    color: 0xd5d8d6,
-    roughness: 0.03,
+    color: 0x9aa0a2,
+    roughness: 0.035,
     metalness: 0,
     clearcoat: 1,
-    clearcoatRoughness: 0.018,
-    envMapIntensity: 1.85,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 1.75,
     // Open enough to read as glass, closed enough that the side stays a visible slab.
-    transmission: 0.74,
+    transmission: 0.64,
     thickness: 1.55,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0xe4e6e4),
-    attenuationDistance: 2.6,
+    attenuationColor: new THREE.Color(0xb7bcbe),
+    attenuationDistance: 2.2,
   })
   const lip = new THREE.MeshPhysicalMaterial({
-    color: 0xe7eae8,
-    roughness: 0.02,
+    color: 0xc5c9c8,
+    roughness: 0.022,
     metalness: 0,
     clearcoat: 1,
-    clearcoatRoughness: 0.012,
-    envMapIntensity: 1.9,
-    transmission: 0.42,
+    clearcoatRoughness: 0.014,
+    envMapIntensity: 1.7,
+    transmission: 0.48,
     thickness: 0.1,
     ior: 1.52,
-    attenuationColor: new THREE.Color(0xf2f4f2),
-    attenuationDistance: 1.6,
+    attenuationColor: new THREE.Color(0xd5d8d6),
+    attenuationDistance: 1.4,
   })
   const board = createLookBoard({
     // Both faces share the same mirror so the slab reads as one piece of glass.
     // Fresnel still lifts the reflection when the camera drops.
-    reflect: 0.76,
+    reflect: 0.68,
     rough: 0.0,
-    fresnel: 1.35,
+    fresnel: 1.4,
     blur: 0.00004,
-    frost: 0.85,
+    frost: 0.78,
     darkMirror: 0.0,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
@@ -434,24 +434,26 @@ function crystalBoard(): LookBoard {
       paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
         // One glass value on both faces. The frost mask lives in alpha, so the
         // squares stay readable from frost and smoke rather than from a painted checker.
-        squareCtx.fillStyle = '#c5c8c6'
+        // Close glass values. Frost and smoke carry the square, and the paint
+        // difference stays small so the slab does not read as a grey checker.
+        squareCtx.fillStyle = dark ? '#b7bbbc' : '#c4c7c5'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
-          frost.addColorStop(0, 'rgba(236,238,236,0.16)')
-          frost.addColorStop(1, 'rgba(196,200,198,0.08)')
+          frost.addColorStop(0, 'rgba(232,234,232,0.12)')
+          frost.addColorStop(1, 'rgba(188,192,190,0.06)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
-          squareCtx.fillStyle = 'rgba(232,234,232,0.16)'
-          for (let i = 0; i < 90; i++) {
+          squareCtx.fillStyle = 'rgba(226,228,226,0.12)'
+          for (let i = 0; i < 80; i++) {
             const px = x + ((i * 73 + 19) % Math.max(8, cell - 4))
             const py = y + ((i * 47 + 11) % Math.max(8, cell - 4))
-            squareCtx.fillRect(px, py, 1.2, 1.2)
+            squareCtx.fillRect(px, py, 1.15, 1.15)
           }
         }
         // A faint cut line between squares, like a polished glass joint.
-        squareCtx.strokeStyle = 'rgba(78,82,84,0.28)'
-        squareCtx.lineWidth = 1.3
+        squareCtx.strokeStyle = 'rgba(72,76,78,0.26)'
+        squareCtx.lineWidth = 1.25
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
         const pixels = squareCtx.getImageData(x, y, cell, cell)
         // 240, not 0. A fully transparent canvas pixel comes back as black.

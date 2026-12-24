@@ -249,7 +249,7 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         float smoked = uFrost > 0.001 ? (1.0 - frostMask) : (1.0 - smoothstep(0.42, 0.72, luma));
         // A wide frost blur smears the window reflection across the light squares
         // and leaves the smoked squares dark, which reads as a grey checker.
-        vec3 refl = sampleReflect(vReflectUv, uBlur + frost * 0.0024);
+        vec3 refl = sampleReflect(vReflectUv, uBlur + frost * 0.002);
         vec3 viewDir = normalize(cameraPosition - vWorld);
         // Schlick-style rise at grazing angles. Light and dark pieces use the same mix,
         // and the reflected colour is not tinted by the board.
@@ -258,12 +258,12 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         mirror *= 1.0 - uRough * 0.42;
         // Both glass faces keep the same mirror. Frost only softens the image.
         mirror = mix(mirror, min(0.9, mirror + uDarkMirror), smoked);
-        vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.92));
-        // Frost and smoke separate the squares. The paint underneath stays one glass value,
-        // so the slab does not fall back to a grey checker.
+        vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.9));
+        // Frost and smoke separate the squares. Keep the difference modest so
+        // the slab stays one piece of glass rather than a grey checker.
         float milk = dot(color, vec3(0.299, 0.587, 0.114));
-        color = mix(color, vec3(milk) * 0.98 + color * 0.02, frost * 0.34);
-        color = mix(color, color * vec3(0.78, 0.80, 0.82), smoked * 0.26);
+        color = mix(color, vec3(milk) * 0.96 + color * 0.04, frost * 0.22);
+        color = mix(color, color * vec3(0.86, 0.87, 0.89), smoked * 0.18);
         float alpha = 1.0;
         gl_FragColor = vec4(color, alpha);
         #include <tonemapping_fragment>
