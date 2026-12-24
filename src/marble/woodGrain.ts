@@ -46,9 +46,10 @@ function grainAt(kind: WoodKind, x: number, y: number): number {
     return Math.sin((u * 0.7 + v * 3.4 + warp) * Math.PI) * 0.22
   }
   const warp = fbm(u * 0.28, v * 0.08) * 1.4
-  const grain = Math.sin((u * 9.5 + warp * 2.4) * Math.PI)
-  const fine = Math.sin((u * 28 + warp * 3.2) * Math.PI)
-  return grain * 0.55 + fine * 0.45
+  // Fine pores, not wide bands. Wide bands read as brushed metal in the polish.
+  const grain = Math.sin((u * 22 + warp * 2.4) * Math.PI)
+  const fine = Math.sin((u * 54 + warp * 3.2) * Math.PI)
+  return grain * 0.42 + fine * 0.58
 }
 
 function paint(kind: WoodKind): { color: HTMLCanvasElement; rough: HTMLCanvasElement; normal: HTMLCanvasElement } {
@@ -82,11 +83,11 @@ function paint(kind: WoodKind): { color: HTMLCanvasElement; rough: HTMLCanvasEle
         roughImage.data[i + 2] = r
       } else {
         // Neutral near-black. Fine grain lifts the highlight, with no blue or purple cast.
-        const lift = (band * 0.5 + 0.5) * 22
+        const lift = (band * 0.5 + 0.5) * 10
         colorImage.data[i] = clamp(7 + lift)
         colorImage.data[i + 1] = clamp(6.6 + lift * 0.97)
         colorImage.data[i + 2] = clamp(6.2 + lift * 0.93)
-        const r = clamp(6 + Math.abs(band) * 14)
+        const r = clamp(7 + Math.abs(band) * 8)
         roughImage.data[i] = r
         roughImage.data[i + 1] = r
         roughImage.data[i + 2] = r
@@ -95,7 +96,7 @@ function paint(kind: WoodKind): { color: HTMLCanvasElement; rough: HTMLCanvasEle
       roughImage.data[i + 3] = 255
     }
   }
-  const strength = ivory ? 0.22 : 0.55
+  const strength = ivory ? 0.22 : 0.28
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const left = height[y * size + ((x + size - 1) % size)]

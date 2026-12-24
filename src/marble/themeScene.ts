@@ -416,12 +416,12 @@ function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // At the playing angle the smoked and frosted faces stay visible. The mirror
     // rises as the camera drops, so pieces still meet their reflections.
-    reflect: 0.46,
+    reflect: 0.52,
     rough: 0.0,
     fresnel: 1.35,
     blur: 0.00003,
-    frost: 0.2,
-    darkMirror: 0.12,
+    frost: 0.16,
+    darkMirror: 0.06,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
     shadowOpacity: 0.05,
@@ -434,12 +434,13 @@ function crystalBoard(): LookBoard {
         // Tone mapping drops a dark smoked face toward black and a bright frost
         // toward paper. Paint both faces light and close so the slab reads as
         // smoked glass against frosted glass, not a black-and-white checker.
-        squareCtx.fillStyle = dark ? '#b7bcbe' : '#c9ccca'
+        // Keep the two faces close. A wide gap reads as a grey checker instead of one glass slab.
+        squareCtx.fillStyle = dark ? '#c0c3c4' : '#c8cbca'
         squareCtx.fillRect(x, y, cell, cell)
         if (!dark) {
           const frost = squareCtx.createRadialGradient(x + cell * 0.34, y + cell * 0.3, cell * 0.05, x + cell * 0.5, y + cell * 0.5, cell * 0.82)
-          frost.addColorStop(0, 'rgba(255,255,252,0.2)')
-          frost.addColorStop(1, 'rgba(176,180,178,0.14)')
+          frost.addColorStop(0, 'rgba(255,255,252,0.12)')
+          frost.addColorStop(1, 'rgba(176,180,178,0.08)')
           squareCtx.fillStyle = frost
           squareCtx.fillRect(x, y, cell, cell)
           squareCtx.fillStyle = 'rgba(255,255,255,0.1)'
