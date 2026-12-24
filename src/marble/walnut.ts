@@ -95,9 +95,11 @@ function gradeSquare(data: Uint8ClampedArray, dark: boolean, file: number, rank:
     if (!dark) {
       // The light sheet photographs warm. Keep the grain and the walnut brown,
       // and pull the red down so a lit square stays sapwood instead of orange pine.
-      r = r * 0.85 + 4
-      g = g * 0.89 + 3
-      b = b * 0.93 + 6
+      // Between the earlier orange pine and the later cold grey. Keep walnut
+      // sapwood: warm red and green, and hold the blue down so the square stays wood.
+      r = r * 0.98 + 6
+      g = g * 0.90 + 2
+      b = b * 0.74 - 2
     } else {
       // Keep the heartwood deep, and hold the photographed brown so the
       // squares do not flatten into grey.

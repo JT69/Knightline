@@ -29,7 +29,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   if (!renderer.getContext()) throw new Error('WebGL unavailable')
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = options.look === 'crystal' ? 1.08 : 1.04
+  renderer.toneMappingExposure = options.look === 'crystal' ? 1.22 : 1.2
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -37,7 +37,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
 
   const scene = new THREE.Scene()
   // A dark surround keeps the walnut from washing out in the board reflection.
-  scene.background = new THREE.Color(options.look === 'crystal' ? 0x070809 : 0x241c16)
+  scene.background = new THREE.Color(options.look === 'crystal' ? 0x101418 : 0x3a2c22)
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80)
   // The glass body sits on layer 1. The playing camera sees it, and the mirror
   // camera stays on layer 0 so the slab cannot feed the board back into itself.
@@ -60,12 +60,12 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   scene.add(board.group)
 
   const hemi = new THREE.HemisphereLight(
-    options.look === 'crystal' ? 0xf4f2ee : 0xfff8f2,
-    options.look === 'crystal' ? 0x1c1a18 : 0x4a3424,
-    options.look === 'crystal' ? 0.28 : 0.38,
+    options.look === 'crystal' ? 0xf7f5f1 : 0xfff6ec,
+    options.look === 'crystal' ? 0x2a2826 : 0x6a4a32,
+    options.look === 'crystal' ? 0.46 : 0.62,
   )
   scene.add(hemi)
-  const sun = new THREE.DirectionalLight(options.look === 'crystal' ? 0xffffff : 0xfff6ee, options.look === 'crystal' ? 2.2 : 1.05)
+  const sun = new THREE.DirectionalLight(options.look === 'crystal' ? 0xffffff : 0xfff4e8, options.look === 'crystal' ? 2.7 : 1.48)
   sun.position.set(4.5, 9, 3.5)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -77,30 +77,30 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   sun.shadow.camera.bottom = -8
   sun.shadow.bias = -0.0004
   scene.add(sun)
-  const rim = new THREE.DirectionalLight(0xffffff, options.look === 'crystal' ? 1.5 : 0.28)
+  const rim = new THREE.DirectionalLight(0xffffff, options.look === 'crystal' ? 1.85 : 0.52)
   rim.position.set(-5, 3.5, -4)
   scene.add(rim)
   if (options.look === 'ebony') {
     // Light the near frame face with warm light so the vertical walnut does not go grey.
     // A soft warm fill, low enough that the near frame stays walnut instead of washing grey.
-    const fill = new THREE.DirectionalLight(0xfff1e4, 0.28)
+    const fill = new THREE.DirectionalLight(0xfff1e4, 0.48)
     fill.position.set(0.4, 2.2, -6.5)
     scene.add(fill)
-    const sideFill = new THREE.DirectionalLight(0xfff4ea, 0.22)
+    const sideFill = new THREE.DirectionalLight(0xfff4ea, 0.38)
     sideFill.position.set(5.8, 1.8, -2.4)
     scene.add(sideFill)
-    const backFill = new THREE.DirectionalLight(0xfff6ee, 0.18)
+    const backFill = new THREE.DirectionalLight(0xfff6ee, 0.32)
     backFill.position.set(-4.5, 1.6, 5.5)
     scene.add(backFill)
   }
   if (options.look === 'crystal') {
-    const spark = new THREE.PointLight(0xffffff, 36, 28, 1.05)
+    const spark = new THREE.PointLight(0xffffff, 52, 28, 1.05)
     spark.position.set(3.4, 4.8, 3.2)
     scene.add(spark)
-    const sparkBack = new THREE.PointLight(0xffffff, 24, 26, 1.05)
+    const sparkBack = new THREE.PointLight(0xffffff, 36, 26, 1.05)
     sparkBack.position.set(-3.6, 4.0, -2.4)
     scene.add(sparkBack)
-    const sparkKey = new THREE.PointLight(0xffffff, 30, 20, 1.0)
+    const sparkKey = new THREE.PointLight(0xffffff, 44, 20, 1.0)
     sparkKey.position.set(1.4, 5.6, -4.0)
     scene.add(sparkKey)
     const edgeLight = new THREE.DirectionalLight(0xffffff, 0.7)
@@ -152,12 +152,12 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       studio = createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
-      scene.environmentIntensity = 1.28
+      scene.environmentIntensity = 1.55
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)
       scene.environment = studio.environment
-      scene.environmentIntensity = 0.84
+      scene.environmentIntensity = 1.08
     }
 
     pieces =
@@ -376,10 +376,10 @@ function ebonyBoard(): LookBoard {
     // Light and dark pieces use this same mix. The ivory image is simply lighter.
     // Same polish on every square, so ivory and ebony both leave a reflection.
     // A lower mix hid the dark pieces once the camera dropped to the base.
-    reflect: 0.24,
-    rough: 0.3,
-    fresnel: 2.15,
-    blur: 0.012,
+    reflect: 0.38,
+    rough: 0.22,
+    fresnel: 1.65,
+    blur: 0.007,
     frost: 0,
     shadowOpacity: 0.14,
     frame,
@@ -433,14 +433,14 @@ function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // Both faces share the same mirror so the slab reads as one piece of glass.
     // Fresnel still lifts the reflection when the camera drops.
-    reflect: 0.62,
+    reflect: 0.56,
     rough: 0.0,
-    fresnel: 1.55,
+    fresnel: 1.35,
     blur: 0.00004,
-    // Frost used to mark the light squares. Any difference in scatter or alpha
-    // reads as a checker once the camera drops, so both faces stay the same glass.
-    frost: 0,
-    darkMirror: 0.0,
+    // Dark squares are frosted glass. The polish difference is what makes the
+    // checker readable without turning the slab into black and white tiles.
+    frost: 0.28,
+    darkMirror: 0.04,
     // Keep the playing surface opaque. A transparent mirror drops out of the
     // transmission pass, so the pieces stop seeing the board and the checker vanishes.
     shadowOpacity: 0.04,
@@ -450,18 +450,36 @@ function crystalBoard(): LookBoard {
     showLip: false,
     paint(ctx, size, marks) {
       // Both faces are the same grey glass, so every glyph uses the dark ink.
-      paintSquares(ctx, size, marks, (squareCtx, x, y, cell, _dark) => {
-        // One glass value on both faces. Frost is a surface treatment in the
-        // shader, not a lighter paint, so the slab does not turn back into a checker.
-        // A shade deeper than the clear pieces, so the colourless glass keeps
-        // an outline on the slab. Both faces stay the same value.
-        squareCtx.fillStyle = '#b7bcbb'
-        squareCtx.fillRect(x, y, cell, cell)
-        // A hairline joint, faint enough that the slab stays one piece of glass.
-        squareCtx.strokeStyle = 'rgba(70,76,78,0.18)'
-        squareCtx.lineWidth = 1
+      paintSquares(ctx, size, marks, (squareCtx, x, y, cell, dark) => {
+        // Clear polished glass against smoked glass. Both stay in a glass palette,
+        // and the alternation has to read at a glance from the playing view.
+        if (dark) {
+          squareCtx.fillStyle = '#2e3d41'
+          // Alpha 240 marks the frosted face. Fully transparent pixels store as black.
+          squareCtx.globalAlpha = 240 / 255
+          squareCtx.fillRect(x, y, cell, cell)
+          squareCtx.globalAlpha = 1
+          const smoke = squareCtx.createLinearGradient(x, y, x + cell, y + cell)
+          smoke.addColorStop(0, 'rgba(28, 38, 42, 0.28)')
+          smoke.addColorStop(1, 'rgba(90, 108, 112, 0.12)')
+          squareCtx.fillStyle = smoke
+          squareCtx.fillRect(x, y, cell, cell)
+        } else {
+          squareCtx.fillStyle = '#c9d3d1'
+          squareCtx.fillRect(x, y, cell, cell)
+          const polish = squareCtx.createRadialGradient(
+            x + cell * 0.32, y + cell * 0.28, cell * 0.04,
+            x + cell * 0.5, y + cell * 0.5, cell * 0.78,
+          )
+          polish.addColorStop(0, 'rgba(255, 255, 252, 0.34)')
+          polish.addColorStop(1, 'rgba(186, 200, 198, 0.08)')
+          squareCtx.fillStyle = polish
+          squareCtx.fillRect(x, y, cell, cell)
+        }
+        squareCtx.strokeStyle = dark ? 'rgba(214, 226, 228, 0.28)' : 'rgba(70, 84, 86, 0.28)'
+        squareCtx.lineWidth = 1.25
         squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
-      }, '#101214', '#101214')
+      }, '#163033', '#f4f8f7')
     },
   })
   addGlassBody(board.group, glass, lip)

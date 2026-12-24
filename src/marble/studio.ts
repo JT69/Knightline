@@ -17,7 +17,7 @@ export function createWalnutStudio(renderer: THREE.WebGLRenderer): CrystalStudio
   const group = new THREE.Group()
   const room = new THREE.Mesh(
     new THREE.BoxGeometry(48, 36, 48),
-    new THREE.MeshBasicMaterial({ color: 0x2a211c, side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: 0x3c2e24, side: THREE.BackSide }),
   )
   room.position.y = 8
   group.add(room)
@@ -36,7 +36,7 @@ export function createWalnutStudio(renderer: THREE.WebGLRenderer): CrystalStudio
   addPane(8, 5, 0xfff6ee, 0, 8, -14, 0, 0)
   addPane(6, 8, 0xf7efe6, -14, 6, 0, 0, Math.PI / 2)
   addPane(6, 8, 0xf8f1e8, 14, 6, 0, 0, -Math.PI / 2)
-  addPane(12, 8, 0x3a2c24, 0, 16, 0, Math.PI / 2, 0)
+  addPane(12, 8, 0x5a4638, 0, 16, 0, Math.PI / 2, 0)
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const envScene = new THREE.Scene()
@@ -67,7 +67,7 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   const group = new THREE.Group()
   const room = new THREE.Mesh(
     new THREE.BoxGeometry(64, 80, 64),
-    new THREE.MeshBasicMaterial({ color: 0x070809, side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: 0x12161a, side: THREE.BackSide }),
   )
   room.position.y = 18
   group.add(room)
@@ -112,7 +112,7 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   // A wide mid ceiling. The playing surface reflects this, not the black room,
   // so the glass stays one slab. A small card left most squares reflecting black,
   // and the square paint then read as a checker.
-  addPane(56, 56, 0x61676b, 0, 18, 0, Math.PI / 2, 0)
+  addPane(56, 56, 0x8a9296, 0, 18, 0, Math.PI / 2, 0)
   // The far ranks reflect behind the board, not the overhead card. A dim wall
   // there keeps those squares from falling back to the black room.
   addPane(28, 16, 0x4a5054, 0, 8, 22, 0, Math.PI)

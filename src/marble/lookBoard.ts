@@ -227,14 +227,21 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
       varying vec3 vWorld;
 
       vec3 sampleReflect(vec4 uv, float blur) {
-        vec3 sum = texture2DProj(tDiffuse, uv).rgb;
-        if (blur < 0.001) return sum;
+        vec3 centre = texture2DProj(tDiffuse, uv).rgb;
+        if (blur < 0.001) return centre;
         vec2 texel = vec2(blur) / max(uv.w, 0.0001);
-        sum += texture2DProj(tDiffuse, uv + vec4(texel.x, 0.0, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv - vec4(texel.x, 0.0, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv + vec4(0.0, texel.y, 0.0, 0.0)).rgb;
-        sum += texture2DProj(tDiffuse, uv - vec4(0.0, texel.y, 0.0, 0.0)).rgb;
-        return sum / 5.0;
+        // A ring, not an axis-aligned cross. The old four taps stamped every
+        // bright highlight as a white plus, with a leftover dot in the middle.
+        vec3 sum = centre * 2.0;
+        sum += texture2DProj(tDiffuse, uv + vec4(texel.x * 0.92, texel.y * 0.38, 0.0, 0.0)).rgb;
+        sum += texture2DProj(tDiffuse, uv + vec4(-texel.x * 0.92, -texel.y * 0.38, 0.0, 0.0)).rgb;
+        sum += texture2DProj(tDiffuse, uv + vec4(texel.x * 0.38, -texel.y * 0.92, 0.0, 0.0)).rgb;
+        sum += texture2DProj(tDiffuse, uv + vec4(-texel.x * 0.38, texel.y * 0.92, 0.0, 0.0)).rgb;
+        sum += texture2DProj(tDiffuse, uv + vec4(texel.x * 0.62, texel.y * 0.62, 0.0, 0.0)).rgb;
+        sum += texture2DProj(tDiffuse, uv + vec4(-texel.x * 0.62, -texel.y * 0.62, 0.0, 0.0)).rgb;
+        sum += texture2DProj(tDiffuse, uv + vec4(texel.x * 0.62, -texel.y * 0.62, 0.0, 0.0)).rgb;
+        sum += texture2DProj(tDiffuse, uv + vec4(-texel.x * 0.62, texel.y * 0.62, 0.0, 0.0)).rgb;
+        return sum / 10.0;
       }
 
       void main() {
@@ -249,17 +256,20 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         float smoked = uFrost > 0.001 ? (1.0 - frostMask) : (1.0 - smoothstep(0.42, 0.72, luma));
         // Both faces keep the same mirror and the same scatter. A softer
         // reflection on one colour reads as a checker when the camera drops.
-        float scatter = uBlur;
+        // Frosted squares scatter a little more. Polished squares stay sharp.
+        float scatter = uBlur + frost * 0.012;
         vec3 refl = sampleReflect(vReflectUv, scatter);
         vec3 viewDir = normalize(cameraPosition - vWorld);
         // Schlick-style rise at grazing angles. Light and dark pieces use the same mix,
         // and the reflected colour is not tinted by the board.
         float fresnel = pow(1.0 - max(viewDir.y, 0.0), uFresnel);
-        float mirror = mix(uReflect, min(uReflect + 0.48, 0.92), fresnel);
-        mirror *= 1.0 - uRough * 0.42;
-        // Both glass faces keep the same mirror. Frost only softens the image.
-        mirror = mix(mirror, min(0.9, mirror + uDarkMirror), smoked);
-        vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.9));
+        // At a low angle the polish has to carry the piece, not the board paint.
+        // A 0.9 cap left a dark reflection mixed with pale glass, so a smoky
+        // piece reflected as a clear grey ghost.
+        float mirror = mix(uReflect, min(uReflect + 0.46, 0.98), fresnel);
+        mirror *= 1.0 - uRough * 0.28;
+        mirror = mix(mirror, min(0.98, mirror + uDarkMirror), smoked);
+        vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.98));
         float alpha = 1.0;
         gl_FragColor = vec4(color, alpha);
         #include <tonemapping_fragment>

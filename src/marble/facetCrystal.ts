@@ -255,7 +255,13 @@ export function facetCrystal(
  * The profile stays, and each sector becomes a plane so the edge can catch light.
  * amount 1 is a full polygonal cut; a lower amount keeps more of the turned curve.
  */
-export function fluteCrystal(source: THREE.BufferGeometry, sectors: number, amount: number, inset = 0): THREE.BufferGeometry {
+export function fluteCrystal(
+  source: THREE.BufferGeometry,
+  sectors: number,
+  amount: number,
+  inset = 0,
+  keepAbove = Infinity,
+): THREE.BufferGeometry {
   const geometry = source.index ? source.toNonIndexed() : source.clone()
   const position = geometry.getAttribute('position')
   const step = (Math.PI * 2) / sectors
@@ -263,7 +269,11 @@ export function fluteCrystal(source: THREE.BufferGeometry, sectors: number, amou
   const face = Math.cos(half)
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i)
+    const y = position.getY(i)
     const z = position.getZ(i)
+    // A rook crown is a ring of thin merlons. A radial cut walks those vertices
+    // across the gaps and leaves broken dark shards around the rim.
+    if (y >= keepAbove) continue
     const radius = Math.hypot(x, z)
     if (radius < 1e-6) continue
     const angle = Math.atan2(x, z)

@@ -36,6 +36,22 @@ test('radial crystal cuts stay flat and do not merge across a sector', () => {
   faceted.dispose()
 })
 
+test('a rook crown can stay out of the radial crystal cut', () => {
+  const source = new THREE.CylinderGeometry(0.3, 0.3, 0.8, 32, 6)
+  const fluted = fluteCrystal(source, 16, 1, 0.05, 0.2)
+  const position = fluted.getAttribute('position')
+  let topMoved = false
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) < 0.2) continue
+    const radius = Math.hypot(position.getX(i), position.getZ(i))
+    if (radius < 0.05) continue
+    if (Math.abs(radius - 0.3) > 1e-4) topMoved = true
+  }
+  assert.equal(topMoved, false)
+  source.dispose()
+  fluted.dispose()
+})
+
 test('radial flutes turn a cylinder into flat crystal cuts', () => {
   const source = new THREE.CylinderGeometry(0.3, 0.3, 0.8, 48, 4)
   const fluted = fluteCrystal(source, 16, 1, 0.05)
