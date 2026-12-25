@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
+import { crystalPieceGeometry, crystalTriangleCount } from './crystalGeometry.ts'
 import { crystalFaceCount, facetCrystal, fluteCrystal, subdivideCrystal } from './facetCrystal.ts'
 
 test('crystal facets stay flat and keep a usable face count', () => {
@@ -67,6 +68,33 @@ test('radial flutes turn a cylinder into flat crystal cuts', () => {
   assert.ok(maxR - minR > 0.01)
   source.dispose()
   fluted.dispose()
+})
+
+test('cut crystal king and knight stay flat-shaded and Staunton-sized', () => {
+  for (const color of ['w', 'b'] as const) {
+    for (const type of ['k', 'n'] as const) {
+      const geometry = crystalPieceGeometry(color, type)
+      assert.equal(geometry.index, null)
+      const normal = geometry.getAttribute('normal')
+      const position = geometry.getAttribute('position')
+      assert.ok(normal)
+      assert.ok(crystalTriangleCount(geometry) >= 80)
+      assert.ok(crystalTriangleCount(geometry) <= 900)
+      for (let face = 0; face < Math.min(16, crystalTriangleCount(geometry)); face++) {
+        const i = face * 3
+        assert.equal(normal.getX(i), normal.getX(i + 1))
+        assert.equal(normal.getY(i), normal.getY(i + 2))
+      }
+      geometry.computeBoundingBox()
+      const box = geometry.boundingBox
+      assert.ok(box)
+      assert.ok(box.min.y >= -1e-5)
+      const height = box.max.y - box.min.y
+      if (type === 'k') assert.ok(height > 1.55 && height < 1.8)
+      else assert.ok(height > 1.2 && height < 1.42)
+      geometry.dispose()
+    }
+  }
 })
 
 test('a crystal subdivision keeps the silhouette and adds faces for finer cuts', () => {

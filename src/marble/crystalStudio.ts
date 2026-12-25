@@ -68,18 +68,18 @@ function addPane(
 /** Live room. The planar mirror reflects this, so the ceiling has to cover every square. */
 function addMirrorRoom(group: THREE.Group) {
   const room = new THREE.Mesh(
-    new THREE.BoxGeometry(180, 120, 180),
-    new THREE.MeshBasicMaterial({ color: 0x1a2228, side: THREE.BackSide }),
+    new THREE.BoxGeometry(240, 180, 240),
+    new THREE.MeshBasicMaterial({ color: 0x93a6b0, side: THREE.BackSide }),
   )
-  room.position.y = 28
+  room.position.y = 36
   group.add(room)
 
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 180),
-    new THREE.MeshBasicMaterial({ color: 0x14181a }),
+    new THREE.PlaneGeometry(240, 240),
+    new THREE.MeshBasicMaterial({ color: 0x7e9098 }),
   )
   floor.rotation.x = -Math.PI / 2
-  floor.position.y = -1.55
+  floor.position.y = -1.24
   group.add(floor)
 
   // A 62-wide card ended at z = 31. Far-rank reflections missed it and hit the
@@ -88,11 +88,11 @@ function addMirrorRoom(group: THREE.Group) {
   addPane(group, 168, 168, 0x7e888c, 0, 28, 0, Math.PI / 2, 0)
 
   const table = new THREE.Mesh(
-    new THREE.CircleGeometry(14, 48),
-    new THREE.MeshBasicMaterial({ color: 0x0c0d0f }),
+    new THREE.CircleGeometry(48, 64),
+    new THREE.MeshBasicMaterial({ color: 0x7e9098 }),
   )
   table.rotation.x = -Math.PI / 2
-  table.position.y = -1.28
+  table.position.y = -1.22
   group.add(table)
 }
 
@@ -118,18 +118,20 @@ export function bindCrystalEnvironment(root: THREE.Object3D, environment: THREE.
 function addSparkleRoom(group: THREE.Group) {
   const room = new THREE.Mesh(
     new THREE.BoxGeometry(48, 36, 48),
-    new THREE.MeshBasicMaterial({ color: 0x07090b, side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: 0x10161a, side: THREE.BackSide }),
   )
   room.position.y = 8
   group.add(room)
 
-  // Bright windows.
-  addPane(group, 7.2, 4.6, 0xffffff, -6.4, 12, 16, 0, Math.PI)
-  addPane(group, 7.2, 4.6, 0xfff8f0, 6.4, 12, 16, 0, Math.PI)
-  addPane(group, 7.2, 4.6, 0xffffff, -6.4, 12, -16, 0, 0)
-  addPane(group, 7.2, 4.6, 0xfff6ea, 6.4, 12, -16, 0, 0)
-  addPane(group, 6.4, 7.4, 0xffffff, -16, 10, 0, 0, Math.PI / 2)
-  addPane(group, 6.4, 7.4, 0xfff4e6, 16, 10, 0, 0, -Math.PI / 2)
+  // Bright windows with dark gaps between them, so a facet flashes and the next falls dark.
+  addPane(group, 8.4, 5.4, 0xffffff, -7.2, 12.2, 16, 0, Math.PI)
+  addPane(group, 8.4, 5.4, 0xfff8f0, 7.2, 12.2, 16, 0, Math.PI)
+  addPane(group, 8.4, 5.4, 0xffffff, -7.2, 12.2, -16, 0, 0)
+  addPane(group, 8.4, 5.4, 0xfff6ea, 7.2, 12.2, -16, 0, 0)
+  addPane(group, 7.2, 8.2, 0xffffff, -16, 10.4, 0, 0, Math.PI / 2)
+  addPane(group, 7.2, 8.2, 0xfff4e6, 16, 10.4, 0, 0, -Math.PI / 2)
+  addPane(group, 5.2, 3.4, 0xffffff, 0, 13.4, 16, 0, Math.PI)
+  addPane(group, 5.2, 3.4, 0xfffaf4, 0, 13.4, -16, 0, 0)
   // Hard strips. A facet catches these as a line of light.
   addPane(group, 0.28, 6.4, 0xffffff, -10.4, 11, 15.6, 0, Math.PI)
   addPane(group, 0.28, 6.4, 0xffffff, 10.4, 11, 15.6, 0, Math.PI)

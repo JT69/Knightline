@@ -44,12 +44,13 @@ export function crystalBoard(): LookBoard {
     specularColor: new THREE.Color(0xffffff),
   })
   const foot = new THREE.MeshPhysicalMaterial({
-    color: 0x8e9a9c,
-    roughness: 0.16,
-    metalness: 0.02,
-    clearcoat: 0.7,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 1.1,
+    // Same body as the slab. A pale foot drew a bright line under the board in the low view.
+    color: 0x10181c,
+    roughness: 0.08,
+    metalness: 0.12,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 2.4,
     transmission: 0,
   })
   const board = createLookBoard({
@@ -148,9 +149,9 @@ function addGlassBody(
   add(bevel, 8.82, 0.055, 0.09, 0, -0.012, -4.365)
   add(bevel, 0.09, 0.055, 8.64, 4.365, -0.012, 0)
   add(bevel, 0.09, 0.055, 8.64, -4.365, -0.012, 0)
-  add(foot, 8.78, 0.06, 0.08, 0, -1.18, 4.34)
-  add(foot, 8.78, 0.06, 0.08, 0, -1.18, -4.34)
-  add(foot, 0.08, 0.06, 8.62, 4.34, -1.18, 0)
-  add(foot, 0.08, 0.06, 8.62, -4.34, -1.18, 0)
+  add(foot, 8.7, 0.05, 0.06, 0, -1.16, 4.32)
+  add(foot, 8.7, 0.05, 0.06, 0, -1.16, -4.32)
+  add(foot, 0.06, 0.05, 8.58, 4.32, -1.16, 0)
+  add(foot, 0.06, 0.05, 8.58, -4.32, -1.16, 0)
   group.add(body)
 }

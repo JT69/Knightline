@@ -40,7 +40,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
 
   const scene = new THREE.Scene()
   // A dark surround keeps the walnut from washing out in the board reflection.
-  scene.background = new THREE.Color(crystalLook ? 0x1a2228 : 0x3a2c22)
+  scene.background = new THREE.Color(crystalLook ? 0x93a6b0 : 0x3a2c22)
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80)
   // The glass body sits on layer 1. The playing camera sees it, and the mirror
   // camera stays on layer 0 so the slab cannot feed the board back into itself.
@@ -64,8 +64,8 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
 
   const hemi = new THREE.HemisphereLight(
     crystalLook ? 0xf7f5f1 : 0xfff6ec,
-    crystalLook ? 0x2a2826 : 0x6a4a32,
-    crystalLook ? 0.3 : 0.62,
+    crystalLook ? 0x6d7c84 : 0x6a4a32,
+    crystalLook ? 0.22 : 0.62,
   )
   scene.add(hemi)
   // The board paints its own squares. These lights model the glass facets.
