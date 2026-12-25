@@ -7,14 +7,14 @@ export function crystalBoard(): LookBoard {
   // wrong place: the rim showed a shifted copy, the far rank went dark, and a
   // black bar stood on the far edge. The playing surface keeps the planar mirror.
   const glass = new THREE.MeshPhysicalMaterial({
-    // A deep polished side. Pale plastic hid the thickness, and a transmissive
-    // slab sampled the board from the wrong place.
-    color: 0x1c282c,
-    roughness: 0.018,
-    metalness: 0.12,
+    // A deep polished side. The sparkle map puts a hard highlight on it, and
+    // the pale bevel reads as the cut edge.
+    color: 0x10181c,
+    roughness: 0.012,
+    metalness: 0.18,
     clearcoat: 1,
-    clearcoatRoughness: 0.008,
-    envMapIntensity: 4.4,
+    clearcoatRoughness: 0.004,
+    envMapIntensity: 6.2,
     transmission: 0,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
@@ -25,20 +25,20 @@ export function crystalBoard(): LookBoard {
       '#include <opaque_fragment>',
       `
       float glassFacing = saturate(dot(normal, normalize(vViewPosition)));
-      float glassRim = pow(1.0 - glassFacing, 2.2);
-      outgoingLight += vec3(0.82, 0.9, 0.92) * glassRim * 0.42;
+      float glassRim = pow(1.0 - glassFacing, 3.4);
+      outgoingLight += vec3(0.86, 0.93, 0.95) * glassRim * 0.55;
       #include <opaque_fragment>
       `,
     )
   }
-  glass.customProgramCacheKey = () => 'crystal-glass-side-3'
+  glass.customProgramCacheKey = () => 'crystal-glass-side-4'
   const bevel = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    roughness: 0.008,
-    metalness: 0.06,
+    color: 0xf4f7f6,
+    roughness: 0.006,
+    metalness: 0.08,
     clearcoat: 1,
-    clearcoatRoughness: 0.006,
-    envMapIntensity: 3.4,
+    clearcoatRoughness: 0.004,
+    envMapIntensity: 4.6,
     transmission: 0,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
@@ -144,10 +144,10 @@ function addGlassBody(
   }
   // A polished bevel around the playing surface. Wide enough to read as glass,
   // narrow enough that it does not become a white plastic frame.
-  add(bevel, 8.78, 0.045, 0.07, 0, -0.01, 4.355)
-  add(bevel, 8.78, 0.045, 0.07, 0, -0.01, -4.355)
-  add(bevel, 0.07, 0.045, 8.64, 4.355, -0.01, 0)
-  add(bevel, 0.07, 0.045, 8.64, -4.355, -0.01, 0)
+  add(bevel, 8.82, 0.055, 0.09, 0, -0.012, 4.365)
+  add(bevel, 8.82, 0.055, 0.09, 0, -0.012, -4.365)
+  add(bevel, 0.09, 0.055, 8.64, 4.365, -0.012, 0)
+  add(bevel, 0.09, 0.055, 8.64, -4.365, -0.012, 0)
   add(foot, 8.78, 0.06, 0.08, 0, -1.18, 4.34)
   add(foot, 8.78, 0.06, 0.08, 0, -1.18, -4.34)
   add(foot, 0.08, 0.06, 8.62, 4.34, -1.18, 0)

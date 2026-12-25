@@ -157,9 +157,9 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       studio = (await import('./crystalStudio')).createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
-      // Facet flash comes from the studio map. The direct lights stay low so the
+      // Facet flash comes from the sparkle map. The direct lights stay low so the
       // clear body does not fill with white.
-      scene.environmentIntensity = 1.58
+      scene.environmentIntensity = 1.08
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)
