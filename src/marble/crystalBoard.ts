@@ -9,12 +9,12 @@ export function crystalBoard(): LookBoard {
   const glass = new THREE.MeshPhysicalMaterial({
     // A deep polished side. Pale plastic hid the thickness, and a transmissive
     // slab sampled the board from the wrong place.
-    color: 0x3c4c50,
-    roughness: 0.01,
-    metalness: 0.08,
+    color: 0x1c282c,
+    roughness: 0.018,
+    metalness: 0.12,
     clearcoat: 1,
-    clearcoatRoughness: 0.006,
-    envMapIntensity: 3.8,
+    clearcoatRoughness: 0.008,
+    envMapIntensity: 4.4,
     transmission: 0,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
@@ -25,20 +25,20 @@ export function crystalBoard(): LookBoard {
       '#include <opaque_fragment>',
       `
       float glassFacing = saturate(dot(normal, normalize(vViewPosition)));
-      float glassRim = pow(1.0 - glassFacing, 2.6);
-      outgoingLight += vec3(0.78, 0.86, 0.88) * glassRim * 0.28;
+      float glassRim = pow(1.0 - glassFacing, 2.2);
+      outgoingLight += vec3(0.82, 0.9, 0.92) * glassRim * 0.42;
       #include <opaque_fragment>
       `,
     )
   }
-  glass.customProgramCacheKey = () => 'crystal-glass-side-2'
+  glass.customProgramCacheKey = () => 'crystal-glass-side-3'
   const bevel = new THREE.MeshPhysicalMaterial({
-    color: 0xf4f7f6,
-    roughness: 0.012,
-    metalness: 0.04,
+    color: 0xffffff,
+    roughness: 0.008,
+    metalness: 0.06,
     clearcoat: 1,
-    clearcoatRoughness: 0.01,
-    envMapIntensity: 2.8,
+    clearcoatRoughness: 0.006,
+    envMapIntensity: 3.4,
     transmission: 0,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
@@ -55,7 +55,7 @@ export function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // The painted checker stays visible. The mirror is sharp enough for a piece
     // reflection, and low views do not replace the squares with the studio.
-    reflect: 0.36,
+    reflect: 0.4,
     rough: 0.015,
     fresnel: 1.25,
     blur: 0.0008,
@@ -76,7 +76,7 @@ export function crystalBoard(): LookBoard {
           // Smoked glass against polished glass. The two tones stay apart after
           // the mirror mix, so the checker reads at a glance on a phone.
           if (dark) {
-            squareCtx.fillStyle = '#3a4c50'
+            squareCtx.fillStyle = '#2c3e42'
             squareCtx.globalAlpha = 240 / 255
             squareCtx.fillRect(x, y, cell, cell)
             squareCtx.globalAlpha = 1
@@ -86,7 +86,7 @@ export function crystalBoard(): LookBoard {
             squareCtx.fillStyle = smoke
             squareCtx.fillRect(x, y, cell, cell)
           } else {
-            squareCtx.fillStyle = '#d7e0de'
+            squareCtx.fillStyle = '#e4ebe9'
             squareCtx.fillRect(x, y, cell, cell)
             const polish = squareCtx.createRadialGradient(
               x + cell * 0.32,

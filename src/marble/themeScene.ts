@@ -32,7 +32,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   // Clear glass clips to white above this. Ebony keeps its own exposure.
-  renderer.toneMappingExposure = crystalLook ? 1.1 : 1.2
+  renderer.toneMappingExposure = crystalLook ? 1.16 : 1.2
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -99,13 +99,13 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     scene.add(backFill)
   }
   if (crystalLook) {
-    const spark = new THREE.PointLight(0xffffff, 16, 28, 1.05)
+    const spark = new THREE.PointLight(0xffffff, 22, 28, 1.05)
     spark.position.set(3.4, 4.8, 3.2)
     scene.add(spark)
-    const sparkBack = new THREE.PointLight(0xffffff, 10, 26, 1.05)
+    const sparkBack = new THREE.PointLight(0xffffff, 14, 26, 1.05)
     sparkBack.position.set(-3.6, 4.0, -2.4)
     scene.add(sparkBack)
-    const sparkKey = new THREE.PointLight(0xffffff, 14, 20, 1.0)
+    const sparkKey = new THREE.PointLight(0xffffff, 20, 20, 1.0)
     sparkKey.position.set(1.4, 5.6, -4.0)
     scene.add(sparkKey)
     const edgeLight = new THREE.DirectionalLight(0xffffff, 0.38)
@@ -159,7 +159,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       scene.environment = studio.environment
       // Facet flash comes from the studio map. The direct lights stay low so the
       // clear body does not fill with white.
-      scene.environmentIntensity = 1.48
+      scene.environmentIntensity = 1.58
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)
