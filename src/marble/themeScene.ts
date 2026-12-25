@@ -56,7 +56,9 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     const reflector = board.reflector
     const renderMirror = reflector.onBeforeRender
     reflector.onBeforeRender = function (renderer, mirrorScene, viewCamera, geometry, material, group) {
-      reflector.getReflectionCamera(viewCamera).layers.mask = 1
+      // Layer 0 is the pieces and the mirror room's old home. The live room now
+      // sits on layer 2, so the playing camera can show the gradient backdrop.
+      reflector.getReflectionCamera(viewCamera).layers.mask = 1 | 4
       renderMirror.call(reflector, renderer, mirrorScene, viewCamera, geometry, material, group)
     }
   }
@@ -173,7 +175,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     }
 
     pieces = crystalLook
-      ? await (await import('./crystalPieces')).loadCrystalPieces(studio.environment)
+      ? await (await import('./crystalPieces')).loadCrystalPieces(studio.environment, studio.whiteEnvironment ?? studio.environment)
       : await (await import('./ebonyPieces')).loadEbonyPieces()
     pieces.setQuality(quality === 'high')
     scene.add(pieces.group)

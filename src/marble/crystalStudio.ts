@@ -8,36 +8,53 @@ import type { CrystalStudio } from './studio'
  * the ceiling. The sparkle studio is baked into the environment map only.
  * Nothing in the live room stands at board height, so a low camera sees the
  * board and the dark surround.
+ *
+ * The live room stays on its own layer. The playing camera sees the gradient
+ * backdrop, and the mirror camera still sees the room.
  */
 export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudio {
   const group = new THREE.Group()
   addMirrorRoom(group)
+  group.traverse((obj) => {
+    obj.layers.set(2)
+  })
   const backdrop = crystalBackdrop()
   group.userData.backdrop = backdrop
 
   const sparkle = new THREE.Group()
   addSparkleRoom(sparkle)
+  const whiteSparkle = new THREE.Group()
+  addWhiteRoom(whiteSparkle)
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const envScene = new THREE.Scene()
   envScene.add(sparkle)
   const environment = pmrem.fromScene(envScene, 0.008).texture
+  const whiteScene = new THREE.Scene()
+  whiteScene.add(whiteSparkle)
+  // A sharper bake keeps window edges inside a facet, so the white pieces
+  // do not collapse to one grey sample.
+  const whiteEnvironment = pmrem.fromScene(whiteScene, 0.0015).texture
   pmrem.dispose()
-  sparkle.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return
-    obj.geometry.dispose()
-    const material = obj.material
-    if (Array.isArray(material)) material.forEach((item) => item.dispose())
-    else material.dispose()
-  })
+  for (const root of [sparkle, whiteSparkle]) {
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      obj.geometry.dispose()
+      const material = obj.material
+      if (Array.isArray(material)) material.forEach((item) => item.dispose())
+      else material.dispose()
+    })
+  }
 
   return {
     group,
     environment,
+    whiteEnvironment,
     backdrop,
     dispose() {
       backdrop.dispose()
       environment.dispose()
+      whiteEnvironment.dispose()
       group.traverse((obj) => {
         if (!(obj instanceof THREE.Mesh)) return
         obj.geometry.dispose()
@@ -126,8 +143,9 @@ export function crystalBackdrop(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Crystal backdrop needs a canvas')
   const gradient = ctx.createLinearGradient(0, 0, 0, 256)
-  gradient.addColorStop(0, '#5a686e')
-  gradient.addColorStop(0.46, '#3a484e')
+  gradient.addColorStop(0, '#4e5c62')
+  gradient.addColorStop(0.38, '#3a484e')
+  gradient.addColorStop(0.72, '#2c383e')
   gradient.addColorStop(1, '#243034')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 4, 256)
@@ -169,4 +187,40 @@ function addSparkleRoom(group: THREE.Group) {
   addPane(group, 4.6, 7.6, 0x040506, 15.7, 8, 8, 0, -Math.PI / 2)
   // A dim ceiling, not a white wash. Clear glass stays grey and open.
   addPane(group, 22, 22, 0x161c20, 0, 16, 0, Math.PI / 2, 0)
+}
+
+/**
+ * White-piece studio. Cool windows, dark gaps, and a pale floor, so a facet
+ * can hold a bright shape and a dark shape at the same time.
+ */
+function addWhiteRoom(group: THREE.Group) {
+  const room = new THREE.Mesh(
+    new THREE.BoxGeometry(48, 36, 48),
+    new THREE.MeshBasicMaterial({ color: 0x1a2428, side: THREE.BackSide }),
+  )
+  room.position.y = 8
+  group.add(room)
+
+  addPane(group, 10.5, 6.4, 0xf7fcff, -8.2, 12.4, 16, 0, Math.PI)
+  addPane(group, 10.5, 6.4, 0xffffff, 8.2, 12.4, 16, 0, Math.PI)
+  addPane(group, 10.5, 6.4, 0xf4fbff, -8.2, 12.4, -16, 0, 0)
+  addPane(group, 10.5, 6.4, 0xffffff, 8.2, 12.4, -16, 0, 0)
+  addPane(group, 8.4, 9.2, 0xffffff, -16, 10.6, 0, 0, Math.PI / 2)
+  addPane(group, 8.4, 9.2, 0xf3faff, 16, 10.6, 0, 0, -Math.PI / 2)
+  addPane(group, 6.2, 3.2, 0xffffff, 0, 14.2, 15.6, 0, Math.PI)
+  addPane(group, 6.2, 3.2, 0xf8fdff, 0, 14.2, -15.6, 0, 0)
+  // Narrow strips. A refracted lookup draws these as bright lines inside a facet.
+  addPane(group, 0.22, 7.2, 0xffffff, -11.2, 11.2, 15.5, 0, Math.PI)
+  addPane(group, 0.22, 7.2, 0xffffff, 11.2, 11.2, 15.5, 0, Math.PI)
+  addPane(group, 0.22, 7.2, 0xffffff, -11.2, 11.2, -15.5, 0, 0)
+  addPane(group, 0.22, 7.2, 0xffffff, 11.2, 11.2, -15.5, 0, 0)
+  addPane(group, 0.18, 6.4, 0xf7fcff, -15.5, 8.4, 5.4, 0, Math.PI / 2)
+  addPane(group, 0.18, 6.4, 0xffffff, 15.5, 8.4, -5.4, 0, -Math.PI / 2)
+  addPane(group, 3.8, 8.2, 0x05080a, -14.2, 9.2, 15.6, 0, Math.PI)
+  addPane(group, 3.8, 8.2, 0x06090b, 14.2, 9.2, -15.6, 0, 0)
+  addPane(group, 3.8, 8.2, 0x05080a, -15.6, 8.2, -7.4, 0, Math.PI / 2)
+  addPane(group, 3.8, 8.2, 0x06090b, 15.6, 8.2, 7.4, 0, -Math.PI / 2)
+  // A cool ceiling and a pale floor. Refraction that looks down stays light.
+  addPane(group, 26, 26, 0xd5e2e6, 0, 16.4, 0, Math.PI / 2, 0)
+  addPane(group, 18, 18, 0xc5d2d6, 0, -1.2, 0, -Math.PI / 2, 0)
 }

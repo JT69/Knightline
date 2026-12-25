@@ -3,6 +3,8 @@ import * as THREE from 'three'
 export type CrystalStudio = {
   group: THREE.Group
   environment: THREE.Texture
+  /** White Crystal pieces use this map. Black pieces keep `environment`. */
+  whiteEnvironment?: THREE.Texture
   backdrop?: THREE.Texture
   dispose: () => void
 }

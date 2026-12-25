@@ -24,6 +24,8 @@ export function crystalBoard(): LookBoard {
   })
   // The side stays opaque, so the edge highlight has to come from the view angle.
   glass.onBeforeCompile = (shader) => {
+    shader.uniforms.crystalCanvasH = { value: 800 }
+    glass.userData.shader = shader
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
@@ -33,8 +35,20 @@ export function crystalBoard(): LookBoard {
       #include <opaque_fragment>
       `,
     )
+    shader.fragmentShader = 'uniform float crystalCanvasH;\n' + shader.fragmentShader.replace(
+      '#include <colorspace_fragment>',
+      `#include <colorspace_fragment>
+      vec3 glassWorldN = transformDirectionByInverseViewMatrix(normalize(normal), viewMatrix);
+      float glassSide = 1.0 - smoothstep(0.28, 0.62, abs(glassWorldN.y));
+      float glassGy = clamp(gl_FragCoord.y / max(crystalCanvasH, 1.0), 0.0, 1.0);
+      vec3 glassGrad = mix(vec3(0.141, 0.188, 0.204), vec3(0.173, 0.220, 0.243), smoothstep(0.0, 0.28, glassGy));
+      glassGrad = mix(glassGrad, vec3(0.227, 0.282, 0.306), smoothstep(0.28, 0.62, glassGy));
+      glassGrad = mix(glassGrad, vec3(0.306, 0.361, 0.384), smoothstep(0.62, 1.0, glassGy));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, glassGrad, glassSide);
+      `,
+    )
   }
-  glass.customProgramCacheKey = () => 'crystal-glass-side-4'
+  glass.customProgramCacheKey = () => 'crystal-glass-side-6'
   const bevel = new THREE.MeshPhysicalMaterial({
     color: 0xf4f7f6,
     roughness: 0.006,
@@ -58,6 +72,21 @@ export function crystalBoard(): LookBoard {
     envMapIntensity: 2.4,
     transmission: 0,
   })
+  foot.onBeforeCompile = (shader) => {
+    shader.uniforms.crystalCanvasH = { value: 800 }
+    foot.userData.shader = shader
+    shader.fragmentShader = 'uniform float crystalCanvasH;\n' + shader.fragmentShader.replace(
+      '#include <colorspace_fragment>',
+      `#include <colorspace_fragment>
+      float footGy = clamp(gl_FragCoord.y / max(crystalCanvasH, 1.0), 0.0, 1.0);
+      vec3 footGrad = mix(vec3(0.141, 0.188, 0.204), vec3(0.173, 0.220, 0.243), smoothstep(0.0, 0.28, footGy));
+      footGrad = mix(footGrad, vec3(0.227, 0.282, 0.306), smoothstep(0.28, 0.62, footGy));
+      footGrad = mix(footGrad, vec3(0.306, 0.361, 0.384), smoothstep(0.62, 1.0, footGy));
+      gl_FragColor.rgb = footGrad;
+      `,
+    )
+  }
+  foot.customProgramCacheKey = () => 'crystal-glass-foot-3'
   const board = createLookBoard({
     // The painted checker stays visible. The mirror is sharp enough for a piece
     // reflection, and low views do not replace the squares with the studio.
@@ -134,18 +163,32 @@ function addGlassBody(
   foot: THREE.Material,
 ): void {
   const body = new THREE.Group()
-  // Solid slab under the playing surface. The sides catch the studio, and the
-  // bevel is the bright edge. Nothing here samples the screen.
+  // Solid slab under the playing surface. The sides take the backdrop gradient,
+  // so a low camera does not see a flat band under the board.
   const slab = new THREE.Mesh(new THREE.BoxGeometry(8.72, 1.16, 8.72), glass)
   slab.position.y = -0.62
   slab.receiveShadow = true
   slab.layers.set(1)
+  slab.onBeforeRender = (renderer) => {
+    const shader = glass.userData.shader as { uniforms: { crystalCanvasH: { value: number } } } | undefined
+    if (!shader) return
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2())
+    shader.uniforms.crystalCanvasH.value = size.y
+  }
   body.add(slab)
 
   const add = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
     mesh.position.set(x, y, z)
     mesh.layers.set(1)
+    if (material === foot) {
+      mesh.onBeforeRender = (renderer) => {
+        const shader = foot.userData.shader as { uniforms: { crystalCanvasH: { value: number } } } | undefined
+        if (!shader) return
+        const size = renderer.getDrawingBufferSize(new THREE.Vector2())
+        shader.uniforms.crystalCanvasH.value = size.y
+      }
+    }
     body.add(mesh)
   }
   // A polished bevel around the playing surface. Wide enough to read as glass,
