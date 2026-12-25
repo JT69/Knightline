@@ -133,7 +133,7 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
   }, [stageFit])
 
   return (
-    <div className="marble-board">
+    <div className="marble-board" data-look={look}>
       <div className="marble-stage" ref={stageRef}>
         <canvas key={generation} ref={canvasRef} className="marble-canvas" aria-hidden="true" />
         <StagePortal active={stageFit && menuOpen}>

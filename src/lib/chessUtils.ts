@@ -21,6 +21,11 @@ export function colorName(color: Color): 'White' | 'Black' {
   return color === 'w' ? 'White' : 'Black'
 }
 
+/** "You" takes "win". Every other name takes "wins". */
+export function winsLine(name: string): string {
+  return name.trim().toLowerCase() === 'you' ? 'You win' : `${name} wins`
+}
+
 export function opposite(color: Color): Color {
   return color === 'w' ? 'b' : 'w'
 }

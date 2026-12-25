@@ -1557,6 +1557,7 @@ html.stage-lock #root {
 .app-shell.is-stage .marble-stage {
   aspect-ratio: auto;
   border-radius: 0;
+  background: #161310;
 }
 
 .app-shell.is-stage .player-bar {
@@ -1586,12 +1587,33 @@ html.stage-lock #root {
   height: 28px;
 }
 
-.app-shell.is-stage .think-slot,
+.app-shell.is-stage .think-slot {
+  position: fixed;
+  z-index: 22;
+  top: 12px;
+  right: 12px;
+  left: auto;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 24px));
+  height: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(20, 17, 14, 0.72);
+  line-height: 1.2;
+  overflow: visible;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .app-shell.is-stage .hint-flag,
 .app-shell.is-stage .form-error {
   position: fixed;
   z-index: 22;
-  top: 12px;
+  top: 52px;
   right: 12px;
   left: auto;
   width: min(280px, calc(100vw - 24px));
@@ -1600,11 +1622,6 @@ html.stage-lock #root {
   border-radius: 12px;
   background: rgba(20, 17, 14, 0.72);
   text-align: right;
-}
-
-.app-shell.is-stage .hint-flag,
-.app-shell.is-stage .form-error {
-  top: 52px;
 }
 
 .app-shell.is-stage .eval-wrap {
@@ -1692,21 +1709,38 @@ html.stage-lock #root {
   max-height: 220px;
 }
 
+.app-shell.is-stage.is-review .board-frame,
+.app-shell.is-stage.is-review .board-frame:has(.play-board.is-3d),
+.app-shell.is-stage:has(.layout.is-review) .board-frame,
+.app-shell.is-stage:has(.layout.is-review) .board-frame:has(.play-board.is-3d) {
+  inset: 0 340px 0 0;
+  width: auto;
+}
+
 .app-shell.is-stage .review-drawer {
   z-index: 38;
-  padding-bottom: 68px;
-}
-
-.app-shell.is-stage.is-review .player-bar,
-.app-shell.is-stage .layout.is-review .player-bar {
-  z-index: 39;
-}
-
-.app-shell.is-stage.is-review .player-bar.is-bottom,
-.app-shell.is-stage .layout.is-review .player-bar.is-bottom {
+  top: 0;
+  right: 0;
+  bottom: 0;
   left: auto;
-  right: 12px;
-  width: min(280px, calc(100vw - 24px));
+  width: 340px;
+  max-height: none;
+  height: 100%;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  border-top: 0;
+  border-left: 1px solid var(--line);
+  box-shadow: -16px 0 40px rgba(0, 0, 0, 0.28);
+}
+
+.app-shell.is-stage.is-review .think-slot,
+.app-shell.is-stage:has(.layout.is-review) .think-slot,
+.app-shell.is-stage.is-review .hint-flag,
+.app-shell.is-stage:has(.layout.is-review) .hint-flag,
+.app-shell.is-stage.is-review .form-error,
+.app-shell.is-stage:has(.layout.is-review) .form-error,
+.app-shell.is-stage.is-review .eval-wrap,
+.app-shell.is-stage:has(.layout.is-review) .eval-wrap {
+  right: 352px;
 }
 
 .app-shell.is-stage .stage-menu-body .hint-flag,

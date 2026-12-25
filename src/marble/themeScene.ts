@@ -4,7 +4,7 @@ import type { BoardOrientation } from '../types'
 import { boardPixelRatio } from '../lib/boardPixels'
 import { CRYSTAL_ENABLED, type BoardQuality, type ThreeDLook } from '../lib/boardView'
 import { STAGE_FIT_INSET } from '../lib/stageLayout'
-import { createCameraRig } from './cameraRig'
+import { CRYSTAL_FRAME_BOTTOM, createCameraRig } from './cameraRig'
 import { createLookBoard, type LookBoard } from './lookBoard'
 import { paintLookSquares } from './lookPaint'
 import type { LookPieces } from './lookPieces'
@@ -301,7 +301,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       },
       resize,
       setStageFit(on: boolean) {
-        rig.setFitInset(on ? STAGE_FIT_INSET : null)
+        rig.setFitInset(on ? STAGE_FIT_INSET : null, on && crystalLook ? CRYSTAL_FRAME_BOTTOM : undefined)
         resize()
       },
       squareAt(clientX, clientY) {

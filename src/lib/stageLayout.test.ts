@@ -5,6 +5,8 @@ import {
   laptopStageMatches,
   pullCloses,
   pullOpens,
+  STAGE_FIT_INSET,
+  STAGE_REVIEW_WIDTH,
 } from './stageLayout.ts'
 
 test('phones in portrait and landscape stay off the laptop stage', () => {
@@ -35,6 +37,12 @@ test('a downward pull opens the menu and an upward pull closes it', () => {
   assert.equal(pullOpens(28), true)
   assert.equal(pullCloses(-12), false)
   assert.equal(pullCloses(-28), true)
+})
+
+test('the laptop fit leaves room for the menu handle and the corner bars', () => {
+  assert.equal(STAGE_FIT_INSET.top >= 48, true)
+  assert.equal(STAGE_FIT_INSET.bottom >= 56, true)
+  assert.equal(STAGE_REVIEW_WIDTH >= 300, true)
 })
 
 test('the full screen button stays hidden when the browser does not allow it', () => {

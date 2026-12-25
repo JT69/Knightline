@@ -19,6 +19,7 @@ import { ReviewPanel } from './components/ReviewPanel'
 import { StageMenu, useBrowserFullscreen, useLaptopStage } from './components/StageMenu'
 import { StagePortal } from './components/StagePortal'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
+import { isThreeDView } from './lib/boardView'
 import { nextSelectedSquare } from './lib/selection'
 import { bindWakeLockVisibility, setWakeLockWanted } from './lib/wakeLock'
 import {
@@ -296,9 +297,9 @@ export default function App() {
   const boardFrameRef = useRef<HTMLDivElement | null>(null)
   const laptop = useLaptopStage()
   const fullscreen = useBrowserFullscreen()
-  const [threeD, setThreeD] = useState(false)
+  const [threeDFailed, setThreeDFailed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const stage = laptop && threeD && !atHome
+  const stage = laptop && !atHome && isThreeDView(settings.boardView) && !threeDFailed
 
   settingsRef.current = settings
   playerColorRef.current = playerColor
@@ -307,6 +308,10 @@ export default function App() {
   clockRef.current = clock
 
   const over = snapshot.status.over || resigned || timeoutResult !== null
+
+  useEffect(() => {
+    setThreeDFailed(false)
+  }, [settings.boardView, onlineCode])
 
   useEffect(() => {
     if (!stage) setMenuOpen(false)
@@ -1262,7 +1267,7 @@ export default function App() {
           onOpenCode={enterOnline}
           stageFit={stage}
           menuOpen={menuOpen}
-          onThreeD={setThreeD}
+          onThreeDFail={() => setThreeDFailed(true)}
           onMenuClose={() => setMenuOpen(false)}
         />
       ) : null}
@@ -1316,7 +1321,7 @@ export default function App() {
                 onDrop={(from, to) => applyMove(from as Square, to as Square)}
                 stageFit={stage}
                 menuOpen={menuOpen}
-                onThreeD={setThreeD}
+                onThreeDFail={() => setThreeDFailed(true)}
               />
             </div>
           </div>

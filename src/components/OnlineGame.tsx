@@ -51,7 +51,7 @@ type OnlineGameProps = {
   onOpenCode: (code: string) => void
   stageFit?: boolean
   menuOpen?: boolean
-  onThreeD?: (showing: boolean) => void
+  onThreeDFail?: () => void
   onMenuClose?: () => void
 }
 
@@ -64,7 +64,7 @@ function soundFor(chess: Chess, flags: { capture: boolean; castle: boolean; prom
   return 'move'
 }
 
-export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted, onHome, onOpenCode, stageFit = false, menuOpen = false, onThreeD, onMenuClose }: OnlineGameProps) {
+export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted, onHome, onOpenCode, stageFit = false, menuOpen = false, onThreeDFail, onMenuClose }: OnlineGameProps) {
   const identity = useMemo(() => loadIdentity(), [])
   const secret = useMemo(() => loadSeatSecret(code, identity.token), [code, identity.token])
   const playerId = useMemo(() => loadPlayerId(), [])
@@ -619,7 +619,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
               onDrop={(from, to) => move(from as Square, to as Square)}
               stageFit={stageFit}
               menuOpen={menuOpen}
-              onThreeD={onThreeD}
+              onThreeDFail={onThreeDFail}
             />
           </div>
         </div>

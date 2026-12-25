@@ -29,6 +29,7 @@ export type PlayBoardProps = {
   stageFit?: boolean
   menuOpen?: boolean
   onThreeD?: (showing: boolean) => void
+  onThreeDFail?: () => void
 }
 
 export function PlayBoard(props: PlayBoardProps) {
@@ -38,11 +39,16 @@ export function PlayBoard(props: PlayBoardProps) {
   const want3d = isThreeDView(props.boardView) && !failed && look !== null
   const show3d = want3d && ready
   const threeDRef = useRef(props.onThreeD)
+  const failRef = useRef(props.onThreeDFail)
   threeDRef.current = props.onThreeD
+  failRef.current = props.onThreeDFail
   useEffect(() => {
     threeDRef.current?.(show3d)
     return () => threeDRef.current?.(false)
   }, [show3d])
+  useEffect(() => {
+    if (failed) failRef.current?.()
+  }, [failed])
 
   const squareStyles = useMemo(
     () =>
@@ -73,9 +79,14 @@ export function PlayBoard(props: PlayBoardProps) {
   return (
     <div
       className={show3d ? 'play-board is-3d' : 'play-board'}
+      data-selected={props.selected ?? ''}
       data-arrows={props.arrows.map((arrow) => `${arrow.startSquare}${arrow.endSquare}:${arrow.color}`).join(',')}
     >
-      <div className={show3d ? 'board-flat is-hidden' : 'board-flat'} aria-hidden={show3d} inert={show3d}>
+      <div
+        className={show3d || (props.stageFit && want3d) ? 'board-flat is-hidden' : 'board-flat'}
+        aria-hidden={show3d || Boolean(props.stageFit && want3d)}
+        inert={show3d || Boolean(props.stageFit && want3d)}
+      >
         <Chessboard
           options={{
             id: props.id,

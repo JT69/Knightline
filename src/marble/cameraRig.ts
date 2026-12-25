@@ -8,7 +8,7 @@ export interface CameraRig {
   camera: THREE.PerspectiveCamera
   update: (dt: number) => boolean
   resize: (width: number, height: number) => void
-  setFitInset: (inset: FitInset | null) => void
+  setFitInset: (inset: FitInset | null, frameBottom?: number) => void
   reset: () => void
   top: () => void
   setSide: (side: BoardOrientation) => void
@@ -28,6 +28,9 @@ const FIT_MARGIN = 0.99
 const NEAR_HALF = 4
 const NEAR_SPAN = 1.9
 const PIECE_TOP = 1.55
+const FRAME_BOTTOM = -0.28
+/** Crystal's glass foot sits below the wooden frame. Laptop fit has to keep it on screen. */
+export const CRYSTAL_FRAME_BOTTOM = -1.24
 
 export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
   const target = new THREE.Vector3(0, 0.28, -1.15)
@@ -42,6 +45,7 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
   let maxRadius = 22
   let fitRadius = 14
   let fitInset: FitInset | null = null
+  let frameBottom = FRAME_BOTTOM
   let viewWidth = 1
   let viewHeight = 1
   let gesture = false
@@ -71,17 +75,16 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
     camera.updateMatrixWorld()
   }
 
-  const frameFits = () => {
+  const fitCorners = (): Array<[number, number, number]> => {
     const nearZ = side === 'white' ? -4 : 4
     const farZ = side === 'white' ? 4 : -4
-    const left = new THREE.Vector3(-NEAR_HALF, 0.02, nearZ).project(camera)
-    const right = new THREE.Vector3(NEAR_HALF, 0.02, nearZ).project(camera)
-    const nearSpan = Math.abs(right.x - left.x)
-    const corners: Array<[number, number, number]> = [
-      [-FRAME_HALF, -0.28, -FRAME_HALF],
-      [FRAME_HALF, -0.28, -FRAME_HALF],
-      [-FRAME_HALF, -0.28, FRAME_HALF],
-      [FRAME_HALF, -0.28, FRAME_HALF],
+    // Phone fit keeps the original frame bottom. The laptop stage can pass a lower one.
+    const bottom = fitInset ? frameBottom : FRAME_BOTTOM
+    return [
+      [-FRAME_HALF, bottom, -FRAME_HALF],
+      [FRAME_HALF, bottom, -FRAME_HALF],
+      [-FRAME_HALF, bottom, FRAME_HALF],
+      [FRAME_HALF, bottom, FRAME_HALF],
       [-FRAME_HALF, 0.12, -FRAME_HALF],
       [FRAME_HALF, 0.12, -FRAME_HALF],
       [-FRAME_HALF, 0.12, FRAME_HALF],
@@ -91,7 +94,14 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
       [-3.5, PIECE_TOP, farZ],
       [3.5, PIECE_TOP, farZ],
     ]
-    const frameVisible = corners.every(([x, y, z]) => {
+  }
+
+  const frameFits = () => {
+    const nearZ = side === 'white' ? -4 : 4
+    const left = new THREE.Vector3(-NEAR_HALF, 0.02, nearZ).project(camera)
+    const right = new THREE.Vector3(NEAR_HALF, 0.02, nearZ).project(camera)
+    const nearSpan = Math.abs(right.x - left.x)
+    const frameVisible = fitCorners().every(([x, y, z]) => {
       const projected = new THREE.Vector3(x, y, z).project(camera)
       if (projected.z >= 1) return false
       if (!fitInset) {
@@ -106,15 +116,19 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
     return frameVisible && nearSpan <= NEAR_SPAN
   }
 
-  const fit = (width: number, height: number) => {
-    viewWidth = width
-    viewHeight = height
-    const aspect = width / Math.max(height, 1)
-    camera.aspect = aspect
-    camera.fov = 34
-    camera.updateProjectionMatrix()
-    const zoom = fitRadius > 0 ? radius / fitRadius : 1
-    // Search past the previous zoom limits so the frame can fill the slot.
+  const projectedSpan = () => {
+    let minY = viewHeight
+    let maxY = 0
+    for (const [x, y, z] of fitCorners()) {
+      const projected = new THREE.Vector3(x, y, z).project(camera)
+      const py = ((1 - projected.y) / 2) * viewHeight
+      minY = Math.min(minY, py)
+      maxY = Math.max(maxY, py)
+    }
+    return { minY, maxY }
+  }
+
+  const searchFit = () => {
     minRadius = 4
     maxRadius = 40
     let low = 4
@@ -127,7 +141,43 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
       if (frameFits()) high = mid
       else low = mid
     }
-    const fitDist = high
+    return high
+  }
+
+  const fit = (width: number, height: number) => {
+    viewWidth = width
+    viewHeight = height
+    const aspect = width / Math.max(height, 1)
+    camera.aspect = aspect
+    camera.fov = 34
+    camera.updateProjectionMatrix()
+    const zoom = fitRadius > 0 ? radius / fitRadius : 1
+    aimAtSide()
+    target.y = 0.28
+    // Search past the previous zoom limits so the frame can fill the slot.
+    let fitDist = searchFit()
+    if (fitInset && viewHeight > 2) {
+      for (let pass = 0; pass < 5; pass += 1) {
+        radius = fitDist
+        radiusGoal = fitDist
+        apply()
+        const span = projectedSpan()
+        const topGap = span.minY - fitInset.top
+        const bottomGap = viewHeight - fitInset.bottom - span.maxY
+        const shiftPx = (bottomGap - topGap) / 2
+        if (Math.abs(shiftPx) < 3) break
+        const before = (span.minY + span.maxY) / 2
+        target.y += 0.08
+        apply()
+        const moved = projectedSpan()
+        const after = (moved.minY + moved.maxY) / 2
+        target.y -= 0.08
+        const pxPerUnit = (after - before) / 0.08
+        if (Math.abs(pxPerUnit) < 1) break
+        target.y += shiftPx / pxPerUnit
+        fitDist = searchFit()
+      }
+    }
     minRadius = fitDist * 0.46
     maxRadius = fitDist * 1.45
     fitRadius = fitDist
@@ -159,12 +209,14 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
       return true
     },
     resize: fit,
-    setFitInset(inset) {
+    setFitInset(inset, bottom = FRAME_BOTTOM) {
       fitInset = inset
+      frameBottom = inset ? bottom : FRAME_BOTTOM
       fit(viewWidth, viewHeight)
     },
     reset() {
       aimAtSide()
+      if (fitInset && viewWidth > 2) fit(viewWidth, viewHeight)
       theta = thetaGoal = sideTheta()
       phi = phiGoal = DEFAULT_PHI
       radius = radiusGoal = fitRadius
@@ -172,6 +224,7 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
     },
     top() {
       aimAtSide()
+      if (fitInset && viewWidth > 2) fit(viewWidth, viewHeight)
       theta = thetaGoal = sideTheta()
       phi = phiGoal = MIN_PHI
       radius = radiusGoal = fitRadius
@@ -183,6 +236,10 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
       aimAtSide()
       theta = thetaGoal = sideTheta()
       phi = phiGoal = DEFAULT_PHI
+      if (fitInset && viewWidth > 2) {
+        fit(viewWidth, viewHeight)
+        return
+      }
       radius = radiusGoal = fitRadius
       apply()
     },

@@ -1,7 +1,7 @@
 import { Chess, type Color } from 'chess.js'
 import { timeControlById } from '../data/timeControls'
 import type { TimeControlId } from '../types'
-import { opposite } from './chessUtils'
+import { opposite, winsLine } from './chessUtils'
 import { supabase } from './supabaseClient'
 
 export type OnlineStatus = 'waiting' | 'active' | 'finished' | 'abandoned'
@@ -374,7 +374,7 @@ export async function createRematch(
 
 export function resultCopy(game: ChessGameRow): string {
   const winner =
-    game.result === '1-0' ? `${game.white_name} wins` : game.result === '0-1' ? `${game.black_name} wins` : 'Draw'
+    game.result === '1-0' ? winsLine(game.white_name) : game.result === '0-1' ? winsLine(game.black_name) : 'Draw'
   const reason: Record<string, string> = {
     checkmate: 'checkmate',
     resign: 'resignation',
