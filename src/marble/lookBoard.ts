@@ -415,9 +415,10 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
           float fallen = 1.0 - smoothstep(0.18, 0.36, shade);
           color = mix(color, max(color, vec3(0.22, 0.27, 0.28)), low * fallen);
           // Far ranks still washed toward the pale squares. Darken only the
-          // smoked squares, and only once the camera drops.
-          float drop = smoothstep(0.78, 0.22, facing);
-          color = mix(color, color * vec3(0.78, 0.82, 0.84), drop * smoked);
+          // smoked squares, and only once the camera drops. The playing angle
+          // stays above this fade, so the default checker does not move.
+          float drop = smoothstep(0.86, 0.28, facing);
+          color = mix(color, color * vec3(0.68, 0.73, 0.76), drop * smoked);
         }
         float alpha = 1.0;
         gl_FragColor = vec4(color, alpha);
