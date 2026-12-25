@@ -206,9 +206,131 @@ export async function crystalKnightGeometry(source: THREE.BufferGeometry, scale:
   return geometry
 }
 
-export function crystalPieceGeometry(type: 'k'): THREE.BufferGeometry {
-  if (type !== 'k') throw new Error(`No cut crystal mesh for ${type}`)
-  return kingGeometry()
+function baseRings(radius: number): Ring[] {
+  return [
+    { y: 0.0, r: radius * 0.84 },
+    { y: 0.016, r: radius * 0.98 },
+    { y: 0.042, r: radius },
+    { y: 0.064, r: radius * 0.9 },
+    { y: 0.088, r: radius * 0.76, twist: true },
+    { y: 0.116, r: radius * 0.92 },
+    { y: 0.142, r: radius * 0.78 },
+  ]
+}
+
+function queenGeometry(): THREE.BufferGeometry {
+  const builder = new FacetBuilder()
+  addLathe(builder, [
+    ...baseRings(0.332),
+    { y: 0.19, r: 0.2 },
+    { y: 0.34, r: 0.158 },
+    { y: 0.62, r: 0.138 },
+    { y: 0.86, r: 0.132 },
+    { y: 0.94, r: 0.176 },
+    { y: 1.02, r: 0.196 },
+    { y: 1.1, r: 0.158 },
+    { y: 1.18, r: 0.128, twist: true },
+    { y: 1.28, r: 0.176 },
+    { y: 1.36, r: 0.198 },
+    { y: 1.42, r: 0.15 },
+  ])
+  // Coronet. Each point is a closed cut, so the crown stays readable from above.
+  for (let i = 0; i < 8; i++) {
+    const turn = (i / 8) * Math.PI * 2
+    const x = Math.sin(turn) * 0.145
+    const z = Math.cos(turn) * 0.145
+    addBox(builder, x, 1.49, z, 0.046, 0.12, 0.046)
+  }
+  addBox(builder, 0, 1.5, 0, 0.07, 0.08, 0.07)
+  return finish(builder)
+}
+
+function bishopGeometry(): THREE.BufferGeometry {
+  const builder = new FacetBuilder()
+  addLathe(builder, [
+    ...baseRings(0.292),
+    { y: 0.19, r: 0.176 },
+    { y: 0.34, r: 0.142 },
+    { y: 0.58, r: 0.124 },
+    { y: 0.78, r: 0.12 },
+    { y: 0.86, r: 0.158 },
+    { y: 0.94, r: 0.176 },
+    { y: 1.02, r: 0.142 },
+    { y: 1.1, r: 0.112, twist: true },
+    { y: 1.2, r: 0.15 },
+    { y: 1.3, r: 0.132 },
+    { y: 1.38, r: 0.078 },
+    { y: 1.44, r: 0.036 },
+  ])
+  // A diagonal mitre cut, kept on the surface so the head stays one solid.
+  // The slot faces the default camera and the side, so the bishop reads from both.
+  for (let i = 0; i < builder.positions.length; i += 3) {
+    const x = builder.positions[i]
+    const y = builder.positions[i + 1]
+    const z = builder.positions[i + 2]
+    if (y < 1.18 || y > 1.46) continue
+    const radius = Math.hypot(x, z)
+    if (radius < 0.028) continue
+    const along = (y - 1.18) / 0.28
+    const front = z > 0.01 && Math.abs(x - (0.01 + along * 0.05)) < 0.055
+    const side = x > 0.01 && Math.abs(z - (0.01 - along * 0.04)) < 0.05
+    if (!front && !side) continue
+    const next = Math.max(0.02, radius - 0.062)
+    builder.positions[i] = (x * next) / radius
+    builder.positions[i + 2] = (z * next) / radius
+  }
+  addBox(builder, 0, 1.475, 0, 0.055, 0.055, 0.055)
+  return finish(builder)
+}
+
+function rookGeometry(): THREE.BufferGeometry {
+  const builder = new FacetBuilder()
+  addLathe(builder, [
+    ...baseRings(0.318),
+    { y: 0.19, r: 0.196 },
+    { y: 0.34, r: 0.168 },
+    { y: 0.62, r: 0.158 },
+    { y: 0.78, r: 0.156 },
+    { y: 0.84, r: 0.196 },
+    { y: 0.9, r: 0.214 },
+    { y: 0.96, r: 0.2 },
+    { y: 1.0, r: 0.188 },
+  ])
+  for (let i = 0; i < 6; i++) {
+    const turn = (i / 6) * Math.PI * 2 + Math.PI / 6
+    const x = Math.sin(turn) * 0.148
+    const z = Math.cos(turn) * 0.148
+    addBox(builder, x, 1.06, z, 0.068, 0.13, 0.068)
+  }
+  return finish(builder)
+}
+
+function pawnGeometry(): THREE.BufferGeometry {
+  const builder = new FacetBuilder()
+  addLathe(builder, [
+    ...baseRings(0.25),
+    { y: 0.18, r: 0.15 },
+    { y: 0.3, r: 0.118 },
+    { y: 0.46, r: 0.108 },
+    { y: 0.54, r: 0.142 },
+    { y: 0.6, r: 0.156 },
+    { y: 0.66, r: 0.12, twist: true },
+    { y: 0.74, r: 0.15 },
+    { y: 0.82, r: 0.132 },
+    { y: 0.88, r: 0.078 },
+    { y: 0.92, r: 0.028 },
+  ])
+  return finish(builder)
+}
+
+export type CrystalLatheType = 'k' | 'q' | 'b' | 'r' | 'p'
+
+export function crystalPieceGeometry(type: CrystalLatheType): THREE.BufferGeometry {
+  if (type === 'k') return kingGeometry()
+  if (type === 'q') return queenGeometry()
+  if (type === 'b') return bishopGeometry()
+  if (type === 'r') return rookGeometry()
+  return pawnGeometry()
 }
 
 export function crystalTriangleCount(geometry: THREE.BufferGeometry): number {

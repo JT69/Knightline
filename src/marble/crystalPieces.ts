@@ -1,20 +1,17 @@
 import * as THREE from 'three'
-import type { Color, PieceSymbol } from 'chess.js'
+import type { Color } from 'chess.js'
 import { crystalKnightGeometry, crystalPieceGeometry } from './crystalGeometry'
-import { facetCrystal, fluteCrystal, subdivideCrystal } from './facetCrystal'
 import { createLookPieces, type LookPieces } from './lookPieces'
 import { loadStauntonGeometry, MODEL_SCALE, STAUNTON_NODE } from './staunton'
 
 export { crystalFaceCount } from './facetCrystal'
 export { crystalTriangleCount } from './crystalGeometry'
 
-const CUT_TYPES = new Set<PieceSymbol>(['k', 'n'])
-
 export async function loadCrystalPieces(environment: THREE.Texture): Promise<LookPieces> {
   const source = await loadStauntonGeometry()
   const cache = new Map<string, THREE.BufferGeometry>()
   for (const color of ['w', 'b'] as const) {
-    cache.set(`${color}k`, crystalPieceGeometry('k'))
+    for (const type of ['k', 'q', 'b', 'r', 'p'] as const) cache.set(`${color}${type}`, crystalPieceGeometry(type))
     const knight = source.get(STAUNTON_NODE[color].n)
     if (!knight) throw new Error(`Missing piece mesh ${STAUNTON_NODE[color].n}`)
     cache.set(`${color}n`, await crystalKnightGeometry(knight, MODEL_SCALE))
@@ -24,28 +21,7 @@ export async function loadCrystalPieces(environment: THREE.Texture): Promise<Loo
       const key = `${color}${type}`
       const hit = cache.get(key)
       if (hit) return hit
-      if (CUT_TYPES.has(type)) throw new Error(`Missing cut crystal mesh ${key}`)
-      const name = STAUNTON_NODE[color][type]
-      const raw = source.get(name)
-      if (!raw) throw new Error(`Missing piece mesh ${name}`)
-      const once = subdivideCrystal(raw)
-      const dense = type === 'n' ? once : subdivideCrystal(once)
-      dense.computeBoundingBox()
-      const top = dense.boundingBox?.max.y ?? 0
-      const bottom = dense.boundingBox?.min.y ?? 0
-      const crown = type === 'r' ? bottom + (top - bottom) * 0.78 : Infinity
-      const cut = type === 'n' ? dense : fluteCrystal(dense, 36, 0.46, 0.012, crown)
-      const faceted = type === 'n'
-        ? facetCrystal(dense, 6.0, 0, 0.00024)
-        : type === 'r'
-          ? facetCrystal(cut, 8.5, 0, 0.00012)
-          : facetCrystal(cut, 6.2, 36, 0.0003, 0.012)
-      faceted.scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE)
-      if (cut !== dense) cut.dispose()
-      if (dense !== once) once.dispose()
-      dense.dispose()
-      cache.set(key, faceted)
-      return faceted
+      throw new Error(`Missing cut crystal mesh ${key}`)
     },
     scale: 1,
     faceKnights: false,
@@ -105,10 +81,12 @@ export function createCrystalMaterial(color: Color, high: boolean, environment?:
       float crystalFacing = saturate( dot( normalize( normal ), normalize( vViewPosition ) ) );
       float crystalRim = pow( 1.0 - crystalFacing, 4.2 );
       outgoingLight += vec3( 1.0 ) * crystalRim * ${dark ? '0.42' : '0.28'};
+      float crystalEdge = length( fwidth( normal ) );
+      outgoingLight += vec3( 1.0 ) * smoothstep( 0.12, 0.55, crystalEdge ) * ${dark ? '0.62' : '0.34'};
       #include <opaque_fragment>
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-solid-2' : 'crystal-clear-solid-2')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-solid-3' : 'crystal-clear-solid-3')
   return material
 }

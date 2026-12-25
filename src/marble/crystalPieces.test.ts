@@ -90,13 +90,35 @@ function assertSolid(geometry: THREE.BufferGeometry, label: string) {
   return box.max.y - box.min.y
 }
 
-test('cut crystal king stays flat-shaded, closed and Staunton-sized', () => {
-  const geometry = crystalPieceGeometry('k')
-  const height = assertSolid(geometry, 'king')
-  assert.ok(crystalTriangleCount(geometry) >= 80)
-  assert.ok(crystalTriangleCount(geometry) <= 900)
-  assert.ok(height > 1.55 && height < 1.8)
-  geometry.dispose()
+test('cut crystal lathe pieces stay flat-shaded, closed and Staunton-sized', () => {
+  const heights: Record<'k' | 'q' | 'b' | 'r' | 'p', [number, number]> = {
+    k: [1.55, 1.8],
+    q: [1.42, 1.7],
+    b: [1.28, 1.58],
+    r: [0.96, 1.2],
+    p: [0.82, 1.02],
+  }
+  for (const type of ['k', 'q', 'b', 'r', 'p'] as const) {
+    const geometry = crystalPieceGeometry(type)
+    const height = assertSolid(geometry, type)
+    assert.ok(crystalTriangleCount(geometry) >= 80)
+    assert.ok(crystalTriangleCount(geometry) <= 900)
+    assert.ok(height > heights[type][0] && height < heights[type][1], `${type} height ${height}`)
+    if (type === 'b') {
+      const position = geometry.getAttribute('position')
+      let cut = 0.2
+      let shell = 0
+      for (let i = 0; i < position.count; i++) {
+        const y = position.getY(i)
+        if (y < 1.22 || y > 1.36) continue
+        const radius = Math.hypot(position.getX(i), position.getZ(i))
+        if (position.getZ(i) > 0.04) cut = Math.min(cut, radius)
+        else shell = Math.max(shell, radius)
+      }
+      assert.ok(shell - cut > 0.03, `bishop cut ${shell - cut}`)
+    }
+    geometry.dispose()
+  }
 })
 
 test('cut crystal knight is a closed Staunton solid with a horse-sized face count', async () => {
