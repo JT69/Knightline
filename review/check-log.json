@@ -1,0 +1,47 @@
+{
+  "errors": [],
+  "notes": [],
+  "stats": {
+    "high": {
+      "calls": 39,
+      "triangles": 1067686
+    },
+    "smooth": {
+      "calls": 39,
+      "triangles": 1067686
+    }
+  },
+  "loads": {
+    "newPlayerCrystal": [],
+    "crystal": [
+      "http://127.0.0.1:4182/assets/crystalBoard-D3gghV3d.js",
+      "http://127.0.0.1:4182/assets/crystalStudio-CuWu76lz.js",
+      "http://127.0.0.1:4182/assets/crystalPieces-DykAm6Tc.js"
+    ],
+    "marbleCrystal": [],
+    "afterSwitchToCrystal": [
+      "http://127.0.0.1:4182/boards/thumb-crystal.svg",
+      "http://127.0.0.1:4182/assets/crystalBoard-D3gghV3d.js",
+      "http://127.0.0.1:4182/assets/crystalStudio-CuWu76lz.js",
+      "http://127.0.0.1:4182/assets/crystalPieces-DykAm6Tc.js"
+    ],
+    "ebonyCrystal": [],
+    "flatCrystal": []
+  },
+  "checks": {
+    "newPlayerBoardView": "3d",
+    "newPlayerHasCrystalHandle": false,
+    "picker": [
+      "3D Day Marble",
+      "Ebony and Ivory",
+      "Crystal",
+      "Flat board"
+    ],
+    "selectText": true,
+    "lastMoveText": "Home\nKnightline\nBoard\nAccount\nMuted\nPip\nBlack400\n\nYour move\n\nReset view\nTop\nHigh\nSmooth\nYou\nWhite\nHint\nUndo\nResign\nPrev\nNext\nLive\nFlip\n\nKing's Pawn Opening\n\n1.\ne4\ne5\nPGN / FEN\nReview",
+    "checkText": "Home\nKnightline\nBoard\nAccount\nMuted\nPip\nBlack400\n+5\n\nCheck — your move\n\nReset view\nTop\nHigh\nSmooth\nYou\nWhite\nHint\nUndo\nResign\nPrev\nNext\nLive\nFlip\n\nStarting position\n\nMoves will appear here.\n\nPGN / FEN\nReview",
+    "hintText": "Home\nKnightline\nBoard\nAccount\nMuted\nPip\nBlack400\n\nYour move\n\n+0.4\nReset view\nTop\nHigh\nSmooth\nYou\nWhite\nHint\nUndo\nResign\nPrev\nNext\nLive\nFlip\n\nStarting position\n\nMoves will appear here.\n\nPGN / FEN\nReview",
+    "promotionVisible": 1,
+    "captureText": "Home\nKnightline\nBoard\nAccount\nMuted\nPip\nBlack400\n\nYour move\n\nReset view\nTop\nHigh\nSmooth\nYou\nWhite\n♟\n+1\nHint\nUndo\nResign\nPrev\nNext\nLive\nFlip\n\nStarting position\n\n1.\nexd5\ne6\nPGN / FEN\nReview"
+  }
+}
