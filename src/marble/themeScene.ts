@@ -32,7 +32,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   // Clear glass clips to white above this. Ebony keeps its own exposure.
-  renderer.toneMappingExposure = crystalLook ? 1.16 : 1.2
+  renderer.toneMappingExposure = crystalLook ? 1.12 : 1.2
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -65,12 +65,12 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   const hemi = new THREE.HemisphereLight(
     crystalLook ? 0xf7f5f1 : 0xfff6ec,
     crystalLook ? 0x2a2826 : 0x6a4a32,
-    crystalLook ? 0.36 : 0.62,
+    crystalLook ? 0.3 : 0.62,
   )
   scene.add(hemi)
-  // The board paints its own squares. These lights only have to model the glass.
-  // A brighter fill washed the clear pieces into the pale squares.
-  const sun = new THREE.DirectionalLight(crystalLook ? 0xffffff : 0xfff4e8, crystalLook ? 1.55 : 1.48)
+  // The board paints its own squares. These lights model the glass facets.
+  // A flat fill washed the clear pieces into the pale squares.
+  const sun = new THREE.DirectionalLight(crystalLook ? 0xffffff : 0xfff4e8, crystalLook ? 1.95 : 1.48)
   sun.position.set(4.5, 9, 3.5)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -82,7 +82,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   sun.shadow.camera.bottom = -8
   sun.shadow.bias = -0.0004
   scene.add(sun)
-  const rim = new THREE.DirectionalLight(0xffffff, crystalLook ? 0.95 : 0.52)
+  const rim = new THREE.DirectionalLight(0xffffff, crystalLook ? 1.22 : 0.52)
   rim.position.set(-5, 3.5, -4)
   scene.add(rim)
   if (options.look === 'ebony') {
@@ -99,16 +99,16 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     scene.add(backFill)
   }
   if (crystalLook) {
-    const spark = new THREE.PointLight(0xffffff, 22, 28, 1.05)
+    const spark = new THREE.PointLight(0xffffff, 34, 28, 1.05)
     spark.position.set(3.4, 4.8, 3.2)
     scene.add(spark)
-    const sparkBack = new THREE.PointLight(0xffffff, 14, 26, 1.05)
+    const sparkBack = new THREE.PointLight(0xffffff, 22, 26, 1.05)
     sparkBack.position.set(-3.6, 4.0, -2.4)
     scene.add(sparkBack)
-    const sparkKey = new THREE.PointLight(0xffffff, 20, 20, 1.0)
+    const sparkKey = new THREE.PointLight(0xffffff, 28, 20, 1.0)
     sparkKey.position.set(1.4, 5.6, -4.0)
     scene.add(sparkKey)
-    const edgeLight = new THREE.DirectionalLight(0xffffff, 0.38)
+    const edgeLight = new THREE.DirectionalLight(0xffffff, 0.52)
     edgeLight.position.set(2.2, 0.8, -6.2)
     scene.add(edgeLight)
   }
@@ -157,9 +157,9 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       studio = (await import('./crystalStudio')).createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
-      // Facet flash comes from the sparkle map. The direct lights stay low so the
-      // clear body does not fill with white.
-      scene.environmentIntensity = 1.08
+      // Facet flash comes from the sparkle map. The windows and dark cards
+      // have to stay stronger than the pale square under a small piece.
+      scene.environmentIntensity = 1.18
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)

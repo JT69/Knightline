@@ -55,14 +55,14 @@ export function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // The painted checker stays visible. The mirror is sharp enough for a piece
     // reflection, and low views do not replace the squares with the studio.
-    reflect: 0.4,
+    reflect: 0.36,
     rough: 0.015,
     fresnel: 1.25,
     blur: 0.0008,
     frost: 0.14,
     darkMirror: 0.05,
     stableGlass: true,
-    shadowOpacity: 0.34,
+    shadowOpacity: 0.46,
     frame: glass,
     lip: bevel,
     showFrame: false,
@@ -76,7 +76,7 @@ export function crystalBoard(): LookBoard {
           // Smoked glass against polished glass. The two tones stay apart after
           // the mirror mix, so the checker reads at a glance on a phone.
           if (dark) {
-            squareCtx.fillStyle = '#2c3e42'
+            squareCtx.fillStyle = '#152428'
             squareCtx.globalAlpha = 240 / 255
             squareCtx.fillRect(x, y, cell, cell)
             squareCtx.globalAlpha = 1
@@ -86,7 +86,7 @@ export function crystalBoard(): LookBoard {
             squareCtx.fillStyle = smoke
             squareCtx.fillRect(x, y, cell, cell)
           } else {
-            squareCtx.fillStyle = '#e4ebe9'
+            squareCtx.fillStyle = '#eef3f1'
             squareCtx.fillRect(x, y, cell, cell)
             const polish = squareCtx.createRadialGradient(
               x + cell * 0.32,
@@ -105,14 +105,14 @@ export function crystalBoard(): LookBoard {
           squareCtx.lineWidth = 2
           squareCtx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3)
         },
-        '#102226',
-        '#f7fbfa',
+        '#061012',
+        '#ffffff',
         {
-          check: 'rgba(214, 32, 28, 0.82)',
-          lastTo: 'rgba(232, 176, 48, 0.62)',
-          lastFrom: 'rgba(232, 176, 48, 0.4)',
-          glyphScale: 0.32,
-          outlineFor: (dark) => (dark ? 'rgba(8, 16, 18, 0.85)' : 'rgba(255, 255, 255, 0.9)'),
+          check: 'rgba(214, 28, 24, 0.88)',
+          lastTo: 'rgba(232, 176, 48, 0.66)',
+          lastFrom: 'rgba(232, 176, 48, 0.42)',
+          glyphScale: 0.36,
+          outlineFor: (dark) => (dark ? 'rgba(4, 10, 12, 0.92)' : 'rgba(255, 255, 255, 0.95)'),
         },
       )
     },

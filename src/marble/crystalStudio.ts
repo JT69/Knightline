@@ -106,23 +106,23 @@ function addSparkleRoom(group: THREE.Group) {
 
   // Bright windows.
   addPane(group, 7.2, 4.6, 0xffffff, -6.4, 12, 16, 0, Math.PI)
-  addPane(group, 7.2, 4.6, 0xf4f1ea, 6.4, 12, 16, 0, Math.PI)
+  addPane(group, 7.2, 4.6, 0xfff8f0, 6.4, 12, 16, 0, Math.PI)
   addPane(group, 7.2, 4.6, 0xffffff, -6.4, 12, -16, 0, 0)
   addPane(group, 7.2, 4.6, 0xfff6ea, 6.4, 12, -16, 0, 0)
   addPane(group, 6.4, 7.4, 0xffffff, -16, 10, 0, 0, Math.PI / 2)
   addPane(group, 6.4, 7.4, 0xfff4e6, 16, 10, 0, 0, -Math.PI / 2)
   // Hard strips. A facet catches these as a line of light.
-  addPane(group, 0.22, 6.2, 0xffffff, -10.4, 11, 15.6, 0, Math.PI)
-  addPane(group, 0.22, 6.2, 0xffffff, 10.4, 11, 15.6, 0, Math.PI)
-  addPane(group, 0.22, 6.2, 0xffffff, -10.4, 11, -15.6, 0, 0)
-  addPane(group, 0.22, 6.2, 0xffffff, 10.4, 11, -15.6, 0, 0)
-  addPane(group, 0.18, 5.4, 0xffffff, -15.6, 8, 6.2, 0, Math.PI / 2)
-  addPane(group, 0.18, 5.4, 0xfff8f2, 15.6, 8, -6.2, 0, -Math.PI / 2)
+  addPane(group, 0.28, 6.4, 0xffffff, -10.4, 11, 15.6, 0, Math.PI)
+  addPane(group, 0.28, 6.4, 0xffffff, 10.4, 11, 15.6, 0, Math.PI)
+  addPane(group, 0.28, 6.4, 0xffffff, -10.4, 11, -15.6, 0, 0)
+  addPane(group, 0.28, 6.4, 0xffffff, 10.4, 11, -15.6, 0, 0)
+  addPane(group, 0.22, 5.6, 0xffffff, -15.6, 8, 6.2, 0, Math.PI / 2)
+  addPane(group, 0.22, 5.6, 0xfff8f2, 15.6, 8, -6.2, 0, -Math.PI / 2)
   // Dark cards beside the windows. A facet turning off a window falls dark.
-  addPane(group, 4.2, 7.2, 0x050607, -14.5, 9, 15.7, 0, Math.PI)
-  addPane(group, 4.2, 7.2, 0x060708, 14.5, 9, -15.7, 0, 0)
-  addPane(group, 4.2, 7.2, 0x050607, -15.7, 8, -8, 0, Math.PI / 2)
-  addPane(group, 4.2, 7.2, 0x060708, 15.7, 8, 8, 0, -Math.PI / 2)
+  addPane(group, 4.6, 7.6, 0x030405, -14.5, 9, 15.7, 0, Math.PI)
+  addPane(group, 4.6, 7.6, 0x040506, 14.5, 9, -15.7, 0, 0)
+  addPane(group, 4.6, 7.6, 0x030405, -15.7, 8, -8, 0, Math.PI / 2)
+  addPane(group, 4.6, 7.6, 0x040506, 15.7, 8, 8, 0, -Math.PI / 2)
   // A dim ceiling, not a white wash. Clear glass stays grey and open.
-  addPane(group, 22, 22, 0x3a4246, 0, 16, 0, Math.PI / 2, 0)
+  addPane(group, 22, 22, 0x2c3438, 0, 16, 0, Math.PI / 2, 0)
 }
