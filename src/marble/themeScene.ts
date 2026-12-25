@@ -154,12 +154,16 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
 
   try {
     if (crystalLook) {
-      studio = (await import('./crystalStudio')).createCrystalStudio(renderer)
+      const crystalStudio = await import('./crystalStudio')
+      studio = crystalStudio.createCrystalStudio(renderer)
       scene.add(studio.group)
       scene.environment = studio.environment
       // Facet flash comes from the sparkle map. The windows and dark cards
       // have to stay stronger than the pale square under a small piece.
-      scene.environmentIntensity = 1.16
+      scene.environmentIntensity = 0.92
+      // The glass body was created before the studio. Bind the sparkle map now
+      // so the polished edge keeps its own intensity.
+      crystalStudio.bindCrystalEnvironment(board.group, studio.environment)
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)
@@ -168,7 +172,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
     }
 
     pieces = crystalLook
-      ? await (await import('./crystalPieces')).loadCrystalPieces()
+      ? await (await import('./crystalPieces')).loadCrystalPieces(studio.environment)
       : await (await import('./ebonyPieces')).loadEbonyPieces()
     pieces.setQuality(quality === 'high')
     scene.add(pieces.group)

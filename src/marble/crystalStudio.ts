@@ -96,11 +96,29 @@ function addMirrorRoom(group: THREE.Group) {
   group.add(table)
 }
 
+/**
+ * Three.js replaces envMapIntensity with scene.environmentIntensity when a
+ * material leaves envMap empty and uses the scene environment. Crystal sets
+ * the sparkle map on the material so the cut facets and the polished edge
+ * keep their own strength.
+ */
+export function bindCrystalEnvironment(root: THREE.Object3D, environment: THREE.Texture) {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
+    for (const material of materials) {
+      if (!(material instanceof THREE.MeshPhysicalMaterial)) continue
+      material.envMap = environment
+      material.needsUpdate = true
+    }
+  })
+}
+
 /** Environment only. Strong bright and dark shapes, so cut glass sparkles. */
 function addSparkleRoom(group: THREE.Group) {
   const room = new THREE.Mesh(
     new THREE.BoxGeometry(48, 36, 48),
-    new THREE.MeshBasicMaterial({ color: 0x101416, side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: 0x07090b, side: THREE.BackSide }),
   )
   room.position.y = 8
   group.add(room)
@@ -125,5 +143,5 @@ function addSparkleRoom(group: THREE.Group) {
   addPane(group, 4.6, 7.6, 0x030405, -15.7, 8, -8, 0, Math.PI / 2)
   addPane(group, 4.6, 7.6, 0x040506, 15.7, 8, 8, 0, -Math.PI / 2)
   // A dim ceiling, not a white wash. Clear glass stays grey and open.
-  addPane(group, 22, 22, 0x2c3438, 0, 16, 0, Math.PI / 2, 0)
+  addPane(group, 22, 22, 0x161c20, 0, 16, 0, Math.PI / 2, 0)
 }

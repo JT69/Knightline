@@ -6,7 +6,7 @@ import { loadStauntonGeometry, MODEL_SCALE, STAUNTON_NODE } from './staunton'
 
 export { crystalFaceCount } from './facetCrystal'
 
-export async function loadCrystalPieces(): Promise<LookPieces> {
+export async function loadCrystalPieces(environment: THREE.Texture): Promise<LookPieces> {
   const source = await loadStauntonGeometry()
   const cache = new Map<string, THREE.BufferGeometry>()
   return createLookPieces({
@@ -43,7 +43,7 @@ export async function loadCrystalPieces(): Promise<LookPieces> {
     scale: MODEL_SCALE,
     faceKnights: false,
     receiveShadow: false,
-    materialFor: (color, _type, _index, high) => createCrystalMaterial(color, high),
+    materialFor: (color, _type, _index, high) => createCrystalMaterial(color, high, environment),
     disposeGeometry: () => {
       for (const geo of cache.values()) geo.dispose()
       for (const geo of source.values()) geo.dispose()
@@ -51,12 +51,14 @@ export async function loadCrystalPieces(): Promise<LookPieces> {
   })
 }
 
-export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPhysicalMaterial {
+export function createCrystalMaterial(color: Color, high: boolean, environment?: THREE.Texture): THREE.MeshPhysicalMaterial {
   const dark = color === 'b'
   // Thickness is local. Three multiplies by the mesh scale, so divide the world ray first.
   // Enough body that refraction bends the square under the stem, short enough
   // that the board and the far pieces still show through.
-  const worldThickness = dark ? 0.34 : 0.18
+  // A shorter clear path still bends the square, and the board stays readable
+  // through the stem. A longer path smeared the close-up into a pale streak.
+  const worldThickness = dark ? 0.28 : 0.11
   const material = new THREE.MeshPhysicalMaterial({
     // Smoke stays grey glass. Clear glass stays colourless so the square
     // under the stem is what you see, not a white fill.
@@ -65,22 +67,24 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
     roughness: high ? 0.0 : 0.01,
     // Open glass. A darkened body and a short attenuation path turned the
     // close-up stem into frost. The board has to stay visible through the piece.
-    transmission: high ? (dark ? 0.88 : 0.992) : dark ? 0.8 : 0.96,
+    transmission: high ? (dark ? 0.9 : 0.995) : dark ? 0.82 : 0.97,
     thickness: worldThickness / MODEL_SCALE,
-    ior: dark ? 1.7 : 1.8,
-    dispersion: high ? (dark ? 0.05 : 0.14) : 0,
+    ior: dark ? 1.7 : 1.78,
+    dispersion: high ? (dark ? 0.04 : 0.08) : 0,
     transparent: false,
     opacity: 1,
-    // Facet flash comes from the studio windows. A brighter fill washed the cuts.
-    envMapIntensity: dark ? 1.22 : 1.42,
-    clearcoat: dark ? 0.96 : 1,
+    // The sparkle map is high contrast. A strong fill laid a white veil over
+    // the clear body and hid the square behind the stem.
+    envMapIntensity: dark ? 1.05 : high ? 0.58 : 0.48,
+    clearcoat: dark ? 0.88 : 0.42,
     clearcoatRoughness: high ? 0.003 : 0.014,
     attenuationColor: new THREE.Color(dark ? 0x2a3033 : 0xffffff),
-    attenuationDistance: dark ? 2.2 : 16,
+    attenuationDistance: dark ? 2.4 : 18,
     flatShading: true,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
     side: THREE.FrontSide,
+    envMap: environment ?? null,
   })
   // The body stays clear. A narrow dark edge and a hard rim keep a small piece
   // distinct on a pale square without painting the stem white.
@@ -91,16 +95,16 @@ export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPh
       float crystalFacing = saturate(dot(normal, normalize(vViewPosition)));
       // Flat cuts meet at a hard normal jump. A light darkening on that join
       // reads as a cut edge. A wide darkening turned the stem into frost.
-      float crystalCut = smoothstep(0.18, 0.72, length(fwidth(normal)));
-      outgoingLight *= mix(1.0, ${dark ? '0.82' : '0.78'}, crystalCut);
-      float crystalEdge = pow(1.0 - crystalFacing, 5.4);
-      outgoingLight *= mix(1.0, ${dark ? '0.86' : '0.74'}, crystalEdge);
-      float crystalRim = pow(1.0 - crystalFacing, 7.2);
-      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.32' : '0.48'};
+      float crystalCut = smoothstep(0.22, 0.78, length(fwidth(normal)));
+      outgoingLight *= mix(1.0, ${dark ? '0.84' : '0.8'}, crystalCut);
+      float crystalEdge = pow(1.0 - crystalFacing, 5.8);
+      outgoingLight *= mix(1.0, ${dark ? '0.88' : '0.78'}, crystalEdge);
+      float crystalRim = pow(1.0 - crystalFacing, 8.0);
+      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.28' : '0.36'};
       #include <opaque_fragment>
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-86' : 'crystal-clear-glass-86')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-87' : 'crystal-clear-glass-87')
   return material
 }
