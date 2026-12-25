@@ -32,7 +32,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   // Clear glass clips to white above this. Ebony keeps its own exposure.
-  renderer.toneMappingExposure = crystalLook ? 1.12 : 1.2
+  renderer.toneMappingExposure = crystalLook ? 1.06 : 1.2
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -159,7 +159,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       scene.environment = studio.environment
       // Facet flash comes from the sparkle map. The windows and dark cards
       // have to stay stronger than the pale square under a small piece.
-      scene.environmentIntensity = 1.18
+      scene.environmentIntensity = 1.16
     } else {
       // A warm room, not the daylight sky. The sky turned the polished walnut frame mauve.
       studio = createWalnutStudio(renderer)

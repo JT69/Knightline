@@ -19,7 +19,7 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   const pmrem = new THREE.PMREMGenerator(renderer)
   const envScene = new THREE.Scene()
   envScene.add(sparkle)
-  const environment = pmrem.fromScene(envScene, 0.02).texture
+  const environment = pmrem.fromScene(envScene, 0.008).texture
   pmrem.dispose()
   sparkle.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return
@@ -84,7 +84,8 @@ function addMirrorRoom(group: THREE.Group) {
 
   // A 62-wide card ended at z = 31. Far-rank reflections missed it and hit the
   // dark room, which drew the seam. This slab covers every upward reflection.
-  addPane(group, 168, 168, 0xb0b8bc, 0, 28, 0, Math.PI / 2, 0)
+  // Dark enough that the mirror does not wash the smoked squares into the pale ones.
+  addPane(group, 168, 168, 0x7e888c, 0, 28, 0, Math.PI / 2, 0)
 
   const table = new THREE.Mesh(
     new THREE.CircleGeometry(14, 48),

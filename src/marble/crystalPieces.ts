@@ -28,12 +28,12 @@ export async function loadCrystalPieces(): Promise<LookPieces> {
       const bottom = dense.boundingBox?.min.y ?? 0
       // Keep the rook parapet out of the radial cut. The body can still take the panels.
       const crown = type === 'r' ? bottom + (top - bottom) * 0.78 : Infinity
-      const cut = type === 'n' ? dense : fluteCrystal(dense, 44, 0.34, 0.009, crown)
+      const cut = type === 'n' ? dense : fluteCrystal(dense, 36, 0.46, 0.012, crown)
       const faceted = type === 'n'
         ? facetCrystal(dense, 6.0, 0, 0.00024)
         : type === 'r'
           ? facetCrystal(cut, 8.5, 0, 0.00012)
-          : facetCrystal(cut, 6.2, 44, 0.0003, 0.009)
+          : facetCrystal(cut, 6.2, 36, 0.0003, 0.012)
       if (cut !== dense) cut.dispose()
       if (dense !== once) once.dispose()
       dense.dispose()
@@ -54,51 +54,53 @@ export async function loadCrystalPieces(): Promise<LookPieces> {
 export function createCrystalMaterial(color: Color, high: boolean): THREE.MeshPhysicalMaterial {
   const dark = color === 'b'
   // Thickness is local. Three multiplies by the mesh scale, so divide the world ray first.
-  // Enough body that the piece reads as glass, short enough that the board stays visible.
-  // Thicker than a thin shell, so refraction bends the square under the stem
-  // and the piece keeps a body at the playing distance. Still open enough
-  // that the board and the far pieces show through, the way cut crystal does.
+  // Enough body that refraction bends the square under the stem, short enough
+  // that the board and the far pieces still show through.
   const worldThickness = dark ? 0.34 : 0.18
   const material = new THREE.MeshPhysicalMaterial({
-    // Smoke stays grey glass. Clear glass stays colourless so the board
-    // and the far pieces show through the stem.
+    // Smoke stays grey glass. Clear glass stays colourless so the square
+    // under the stem is what you see, not a white fill.
     color: dark ? 0x3a4144 : 0xffffff,
     metalness: 0,
     roughness: high ? 0.0 : 0.01,
-    // Open glass. A heavy fill and a darkened silhouette turned the close-up
-    // into frosted plastic. The narrow rim keeps the outline on a pale square.
-    transmission: high ? (dark ? 0.84 : 0.988) : dark ? 0.76 : 0.95,
+    // Open glass. A darkened body and a short attenuation path turned the
+    // close-up stem into frost. The board has to stay visible through the piece.
+    transmission: high ? (dark ? 0.88 : 0.992) : dark ? 0.8 : 0.96,
     thickness: worldThickness / MODEL_SCALE,
-    ior: dark ? 1.7 : 1.78,
-    dispersion: high ? (dark ? 0.07 : 0.26) : 0,
+    ior: dark ? 1.7 : 1.8,
+    dispersion: high ? (dark ? 0.05 : 0.14) : 0,
     transparent: false,
     opacity: 1,
     // Facet flash comes from the studio windows. A brighter fill washed the cuts.
-    envMapIntensity: dark ? 1.28 : 1.52,
+    envMapIntensity: dark ? 1.22 : 1.42,
     clearcoat: dark ? 0.96 : 1,
-    clearcoatRoughness: high ? 0.004 : 0.016,
-    attenuationColor: new THREE.Color(dark ? 0x242a2d : 0xffffff),
-    attenuationDistance: dark ? 2.05 : 18,
+    clearcoatRoughness: high ? 0.003 : 0.014,
+    attenuationColor: new THREE.Color(dark ? 0x2a3033 : 0xffffff),
+    attenuationDistance: dark ? 2.2 : 16,
     flatShading: true,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
     side: THREE.FrontSide,
   })
-  // The body stays clear. Only the outer silhouette picks up a hard flash,
-  // so a close-up still reads as cut glass and a small piece stays distinct.
+  // The body stays clear. A narrow dark edge and a hard rim keep a small piece
+  // distinct on a pale square without painting the stem white.
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
       float crystalFacing = saturate(dot(normal, normalize(vViewPosition)));
-      float crystalEdge = pow(1.0 - crystalFacing, 6.4);
-      float crystalRim = pow(1.0 - crystalFacing, 7.4);
-      outgoingLight *= mix(1.0, ${dark ? '0.78' : '0.74'}, crystalEdge * ${dark ? '0.42' : '0.38'});
-      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.42' : '0.7'};
+      // Flat cuts meet at a hard normal jump. A light darkening on that join
+      // reads as a cut edge. A wide darkening turned the stem into frost.
+      float crystalCut = smoothstep(0.18, 0.72, length(fwidth(normal)));
+      outgoingLight *= mix(1.0, ${dark ? '0.82' : '0.78'}, crystalCut);
+      float crystalEdge = pow(1.0 - crystalFacing, 5.4);
+      outgoingLight *= mix(1.0, ${dark ? '0.86' : '0.74'}, crystalEdge);
+      float crystalRim = pow(1.0 - crystalFacing, 7.2);
+      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.32' : '0.48'};
       #include <opaque_fragment>
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-81' : 'crystal-clear-glass-81')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-86' : 'crystal-clear-glass-86')
   return material
 }

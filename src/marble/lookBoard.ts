@@ -73,6 +73,7 @@ function createReflectionBlur(size: number) {
     },
     render(renderer: THREE.WebGLRenderer, source: THREE.Texture, passes: number) {
       const previous = renderer.getRenderTarget()
+      const viewport = renderer.getViewport(new THREE.Vector4())
       const autoClear = renderer.autoClear
       renderer.autoClear = true
       // One texel per step. A wider step lands between texels, and the highlight
@@ -92,10 +93,12 @@ function createReflectionBlur(size: number) {
         input = soft.texture
       }
       // setRenderTarget restores the viewport that belongs to that target.
-      // getViewport() is the canvas size in CSS pixels. Writing it back while
-      // the transmission pass still has its own target bound shrinks the
-      // viewport, and the glass then samples a board drawn into one corner.
+      // getViewport() while the canvas is bound is the canvas size. Writing
+      // that size back onto a bound transmission target shrinks the glass
+      // buffer, and the board edge then shows a shifted copy. Ebony never
+      // binds a transmission target, so its canvas viewport is restored.
       renderer.setRenderTarget(previous)
+      if (previous === null) renderer.setViewport(viewport)
       renderer.autoClear = autoClear
     },
     dispose() {
@@ -390,11 +393,14 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         float mirror = mix(uReflect, min(uReflect + 0.46, 0.98), fresnelMix);
         mirror *= 1.0 - uRough * 0.28;
         mirror = mix(mirror, min(0.98, mirror + uDarkMirror), smoked);
-        // Crystal keeps the checker. A low camera may brighten the polish,
-        // but the square colour stays readable and the board does not go black.
+        // Crystal keeps the checker. The playing angle keeps the mirror.
+        // A low camera looks into the ceiling, and a stronger mix washed
+        // both square colours into the same pale sheet.
         if (uStable > 0.5) {
-          float polish = mix(uReflect, min(uReflect + 0.16, 0.52), fresnel);
-          polish = mix(polish, min(0.58, polish + uDarkMirror), smoked);
+          float polish = uReflect;
+          float low = smoothstep(0.62, 0.18, facing);
+          polish = mix(polish, min(uReflect, 0.32), low);
+          polish = mix(polish, min(0.40, polish + uDarkMirror), smoked);
           mirror = polish;
         }
         vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.98));

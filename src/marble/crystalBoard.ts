@@ -55,14 +55,14 @@ export function crystalBoard(): LookBoard {
   const board = createLookBoard({
     // The painted checker stays visible. The mirror is sharp enough for a piece
     // reflection, and low views do not replace the squares with the studio.
-    reflect: 0.36,
+    reflect: 0.46,
     rough: 0.015,
     fresnel: 1.25,
     blur: 0.0008,
     frost: 0.14,
     darkMirror: 0.05,
     stableGlass: true,
-    shadowOpacity: 0.46,
+    shadowOpacity: 0.58,
     frame: glass,
     lip: bevel,
     showFrame: false,
@@ -76,17 +76,17 @@ export function crystalBoard(): LookBoard {
           // Smoked glass against polished glass. The two tones stay apart after
           // the mirror mix, so the checker reads at a glance on a phone.
           if (dark) {
-            squareCtx.fillStyle = '#152428'
+            squareCtx.fillStyle = '#0c181c'
             squareCtx.globalAlpha = 240 / 255
             squareCtx.fillRect(x, y, cell, cell)
             squareCtx.globalAlpha = 1
             const smoke = squareCtx.createLinearGradient(x, y, x + cell, y + cell)
-            smoke.addColorStop(0, 'rgba(18, 28, 32, 0.22)')
-            smoke.addColorStop(1, 'rgba(78, 98, 104, 0.08)')
+            smoke.addColorStop(0, 'rgba(10, 18, 22, 0.28)')
+            smoke.addColorStop(1, 'rgba(48, 64, 70, 0.06)')
             squareCtx.fillStyle = smoke
             squareCtx.fillRect(x, y, cell, cell)
           } else {
-            squareCtx.fillStyle = '#eef3f1'
+            squareCtx.fillStyle = '#aebbb8'
             squareCtx.fillRect(x, y, cell, cell)
             const polish = squareCtx.createRadialGradient(
               x + cell * 0.32,
@@ -96,8 +96,8 @@ export function crystalBoard(): LookBoard {
               y + cell * 0.5,
               cell * 0.78,
             )
-            polish.addColorStop(0, 'rgba(255, 255, 252, 0.28)')
-            polish.addColorStop(1, 'rgba(196, 210, 208, 0.06)')
+            polish.addColorStop(0, 'rgba(236, 242, 240, 0.16)')
+            polish.addColorStop(1, 'rgba(168, 184, 182, 0.05)')
             squareCtx.fillStyle = polish
             squareCtx.fillRect(x, y, cell, cell)
           }
