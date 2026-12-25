@@ -56,55 +56,55 @@ export function createCrystalMaterial(color: Color, high: boolean, environment?:
   // Thickness is local. Three multiplies by the mesh scale, so divide the world ray first.
   // Enough body that refraction bends the square under the stem, short enough
   // that the board and the far pieces still show through.
-  // A shorter clear path still bends the square, and the board stays readable
-  // through the stem. A longer path smeared the close-up into a pale streak.
-  const worldThickness = dark ? 0.28 : 0.11
+  // A short clear path still bends the square. A longer path smeared the
+  // close-up into a pale streak.
+  const worldThickness = dark ? 0.26 : 0.17
   const material = new THREE.MeshPhysicalMaterial({
     // Smoke stays grey glass. Clear glass stays colourless so the square
     // under the stem is what you see, not a white fill.
-    color: dark ? 0x3a4144 : 0xffffff,
+    color: dark ? 0x22282a : 0xffffff,
     metalness: 0,
-    roughness: high ? 0.0 : 0.01,
-    // Open glass. A darkened body and a short attenuation path turned the
-    // close-up stem into frost. The board has to stay visible through the piece.
-    transmission: high ? (dark ? 0.9 : 0.995) : dark ? 0.82 : 0.97,
+    // Roughness above zero blurs the transmission buffer. Both qualities stay
+    // at zero so the square behind a stem stays sharp.
+    roughness: 0,
+    // Open glass. The board has to stay visible through the piece.
+    transmission: high ? (dark ? 0.9 : 0.997) : dark ? 0.84 : 0.985,
     thickness: worldThickness / MODEL_SCALE,
-    ior: dark ? 1.7 : 1.78,
-    dispersion: high ? (dark ? 0.04 : 0.08) : 0,
+    ior: dark ? 1.68 : 1.72,
+    dispersion: high ? (dark ? 0.02 : 0.035) : 0,
     transparent: false,
     opacity: 1,
-    // The sparkle map is high contrast. A strong fill laid a white veil over
-    // the clear body and hid the square behind the stem.
-    envMapIntensity: dark ? 1.05 : high ? 0.58 : 0.48,
-    clearcoat: dark ? 0.88 : 0.42,
-    clearcoatRoughness: high ? 0.003 : 0.014,
-    attenuationColor: new THREE.Color(dark ? 0x2a3033 : 0xffffff),
-    attenuationDistance: dark ? 2.4 : 18,
+    // Bound sparkle map. Low fill keeps the clear body open; the windows
+    // still flash on a facet that turns toward them.
+    envMapIntensity: dark ? 1.62 : high ? 0.46 : 0.4,
+    clearcoat: dark ? 0.88 : 0.32,
+    clearcoatRoughness: 0.001,
+    attenuationColor: new THREE.Color(dark ? 0x14191b : 0xffffff),
+    attenuationDistance: dark ? 1.5 : 24,
     flatShading: true,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
     side: THREE.FrontSide,
     envMap: environment ?? null,
   })
-  // The body stays clear. A narrow dark edge and a hard rim keep a small piece
-  // distinct on a pale square without painting the stem white.
+  // Cut glass reads by the join: a dark groove and a hard bright lip.
+  // The body itself stays open so the square shows through.
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
       float crystalFacing = saturate(dot(normal, normalize(vViewPosition)));
-      // Flat cuts meet at a hard normal jump. A light darkening on that join
-      // reads as a cut edge. A wide darkening turned the stem into frost.
-      float crystalCut = smoothstep(0.22, 0.78, length(fwidth(normal)));
-      outgoingLight *= mix(1.0, ${dark ? '0.84' : '0.8'}, crystalCut);
-      float crystalEdge = pow(1.0 - crystalFacing, 5.8);
-      outgoingLight *= mix(1.0, ${dark ? '0.88' : '0.78'}, crystalEdge);
-      float crystalRim = pow(1.0 - crystalFacing, 8.0);
-      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.28' : '0.36'};
+      float crystalCut = smoothstep(0.16, 0.52, length(fwidth(normal)));
+      outgoingLight *= mix(1.0, ${dark ? '0.52' : '0.38'}, crystalCut);
+      outgoingLight += vec3(1.0) * crystalCut * ${dark ? '0.24' : '0.38'};
+      float crystalEdge = pow(1.0 - crystalFacing, 3.8);
+      outgoingLight *= mix(1.0, ${dark ? '0.7' : '0.58'}, crystalEdge);
+      float crystalRim = pow(1.0 - crystalFacing, 5.2);
+      outgoingLight += vec3(1.0) * crystalRim * ${dark ? '0.42' : '0.58'};
       #include <opaque_fragment>
       `,
     )
   }
-  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-87' : 'crystal-clear-glass-87')
+  material.customProgramCacheKey = () => (dark ? 'crystal-smoke-glass-90' : 'crystal-clear-glass-90')
   return material
 }

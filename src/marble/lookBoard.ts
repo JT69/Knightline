@@ -398,9 +398,11 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
         // both square colours into the same pale sheet.
         if (uStable > 0.5) {
           float polish = uReflect;
-          float low = smoothstep(0.62, 0.18, facing);
-          polish = mix(polish, min(uReflect, 0.32), low);
           polish = mix(polish, min(0.40, polish + uDarkMirror), smoked);
+          float low = smoothstep(0.78, 0.22, facing);
+          // The playing angle stays as it was. A low camera was mixing the pale
+          // ceiling into both square colours, so the mirror drops only there.
+          polish = mix(polish, min(polish, 0.08), low);
           mirror = polish;
         }
         vec3 color = mix(board, refl, clamp(mirror, 0.0, 0.98));
@@ -412,6 +414,10 @@ function lookShader(boardMap: THREE.Texture, style: LookBoardStyle): THREE.Shade
           float shade = dot(color, vec3(0.299, 0.587, 0.114));
           float fallen = 1.0 - smoothstep(0.18, 0.36, shade);
           color = mix(color, max(color, vec3(0.22, 0.27, 0.28)), low * fallen);
+          // Far ranks still washed toward the pale squares. Darken only the
+          // smoked squares, and only once the camera drops.
+          float drop = smoothstep(0.78, 0.22, facing);
+          color = mix(color, color * vec3(0.78, 0.82, 0.84), drop * smoked);
         }
         float alpha = 1.0;
         gl_FragColor = vec4(color, alpha);
