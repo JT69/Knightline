@@ -16,6 +16,8 @@ import { HomeScreen, type LiveAdjustments, type MatchSetup } from './components/
 import { OnlineGame } from './components/OnlineGame'
 import { OnlineLobby } from './components/OnlineLobby'
 import { ReviewPanel } from './components/ReviewPanel'
+import { StageMenu, useBrowserFullscreen, useLaptopStage } from './components/StageMenu'
+import { StagePortal } from './components/StagePortal'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
 import { nextSelectedSquare } from './lib/selection'
 import { bindWakeLockVisibility, setWakeLockWanted } from './lib/wakeLock'
@@ -292,6 +294,11 @@ export default function App() {
   const [hintNote, setHintNote] = useState('')
   const [resumeTick, setResumeTick] = useState(0)
   const boardFrameRef = useRef<HTMLDivElement | null>(null)
+  const laptop = useLaptopStage()
+  const fullscreen = useBrowserFullscreen()
+  const [threeD, setThreeD] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const stage = laptop && threeD && !atHome
 
   settingsRef.current = settings
   playerColorRef.current = playerColor
@@ -300,6 +307,16 @@ export default function App() {
   clockRef.current = clock
 
   const over = snapshot.status.over || resigned || timeoutResult !== null
+
+  useEffect(() => {
+    if (!stage) setMenuOpen(false)
+    document.documentElement.classList.toggle('stage-lock', stage)
+    return () => document.documentElement.classList.remove('stage-lock')
+  }, [stage])
+
+  useEffect(() => {
+    if (reviewOpen || boardOpen || accountOpen || importOpen) setMenuOpen(false)
+  }, [reviewOpen, boardOpen, accountOpen, importOpen])
   overRef.current = over
 
   const livePly = snapshot.moves.length
@@ -1114,9 +1131,21 @@ export default function App() {
 
   return (
     <div
-      className={`${showEval && !onlineCode ? 'app-shell has-eval' : 'app-shell'}${onlineCode && !atHome ? ' is-online' : ''}${reviewOpen ? ' is-review' : ''}`}
+      className={`${showEval && !onlineCode ? 'app-shell has-eval' : 'app-shell'}${onlineCode && !atHome ? ' is-online' : ''}${reviewOpen ? ' is-review' : ''}${stage ? ' is-stage' : ''}${stage && menuOpen ? ' menu-open' : ''}`}
       data-theme={settings.theme}
     >
+      {stage ? (
+        <StageMenu
+          open={menuOpen}
+          onOpen={() => setMenuOpen(true)}
+          onClose={() => setMenuOpen(false)}
+          fullscreenSupported={fullscreen.supported}
+          fullscreenActive={fullscreen.active}
+          onToggleFullscreen={fullscreen.toggle}
+        />
+      ) : null}
+
+      <StagePortal active={stage && menuOpen}>
       <header className="topbar">
         <div className="brand">
           {atHome || onlineCode ? null : (
@@ -1170,6 +1199,7 @@ export default function App() {
           </div>
         </div>
       </header>
+      </StagePortal>
 
       {atHome ? (
         <div className="home-wrap">
@@ -1230,6 +1260,10 @@ export default function App() {
           muted={settings.muted}
           onHome={leaveOnline}
           onOpenCode={enterOnline}
+          stageFit={stage}
+          menuOpen={menuOpen}
+          onThreeD={setThreeD}
+          onMenuClose={() => setMenuOpen(false)}
         />
       ) : null}
 
@@ -1245,6 +1279,7 @@ export default function App() {
             advantage={topBar.advantage}
             clockMs={topBar.clockMs}
             low={topBar.low}
+            place="top"
           />
 
           <div className={showEval ? 'board-stage' : 'board-stage no-eval'}>
@@ -1279,6 +1314,9 @@ export default function App() {
                 }}
                 onSquare={(square) => onSquareClick({ square })}
                 onDrop={(from, to) => applyMove(from as Square, to as Square)}
+                stageFit={stage}
+                menuOpen={menuOpen}
+                onThreeD={setThreeD}
               />
             </div>
           </div>
@@ -1292,6 +1330,7 @@ export default function App() {
             advantage={bottomBar.advantage}
             clockMs={bottomBar.clockMs}
             low={bottomBar.low}
+            place="bottom"
           />
 
           {hintNote ? (
@@ -1309,6 +1348,7 @@ export default function App() {
               </button>
             </p>
           ) : null}
+          <StagePortal active={stage && menuOpen}>
           <div className="controls">
             <button
               type="button"
@@ -1330,8 +1370,10 @@ export default function App() {
               Resign
             </button>
           </div>
+          </StagePortal>
         </section>
 
+        <StagePortal active={stage && menuOpen}>
         <aside className="move-panel">
           <div className="scrub-bar">
             <button
@@ -1396,6 +1438,7 @@ export default function App() {
             </button>
           </div>
         </aside>
+        </StagePortal>
       </main>
       )}
 

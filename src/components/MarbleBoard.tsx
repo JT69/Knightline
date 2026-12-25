@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { StagePortal } from './StagePortal'
 import type { BoardOrientation } from '../types'
 import { CRYSTAL_ENABLED, type BoardQuality, type ThreeDLook } from '../lib/boardView'
 import type { BoardMarks } from '../marble/board'
@@ -13,9 +14,11 @@ export type MarbleBoardProps = {
   onSquare: (square: string) => void
   onReady: () => void
   onFail: () => void
+  stageFit?: boolean
+  menuOpen?: boolean
 }
 
-export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, onFail }: MarbleBoardProps) {
+export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, onFail, stageFit = false, menuOpen = false }: MarbleBoardProps) {
   const stageRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<MarbleScene | null>(null)
@@ -29,6 +32,7 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
   const [generation, setGeneration] = useState(0)
   const recoveries = useRef(0)
   const qualityRef = useRef(quality)
+  const stageFitRef = useRef(stageFit)
 
   useEffect(() => {
     fenRef.current = fen
@@ -38,6 +42,7 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
     readyRef.current = onReady
     failRef.current = onFail
     qualityRef.current = quality
+    stageFitRef.current = stageFit
   })
 
   useEffect(() => {
@@ -78,6 +83,7 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
         scene.setOrientation(orientationRef.current)
         scene.setPosition(fenRef.current, false)
         scene.setMarks(marksRef.current)
+        scene.setStageFit(stageFitRef.current)
         unbind = bindMarblePointer(
           canvas,
           scene,
@@ -122,24 +128,30 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
     sceneRef.current?.setQuality(quality)
   }, [quality])
 
+  useEffect(() => {
+    sceneRef.current?.setStageFit(stageFit)
+  }, [stageFit])
+
   return (
     <div className="marble-board">
       <div className="marble-stage" ref={stageRef}>
         <canvas key={generation} ref={canvasRef} className="marble-canvas" aria-hidden="true" />
-        <div className="marble-tools">
-          <button type="button" onClick={() => sceneRef.current?.resetView()}>
-            Reset view
-          </button>
-          <button type="button" onClick={() => sceneRef.current?.topView()}>
-            Top
-          </button>
-          <button type="button" className={quality === 'high' ? 'is-active' : ''} onClick={() => setQuality('high')}>
-            High
-          </button>
-          <button type="button" className={quality === 'smooth' ? 'is-active' : ''} onClick={() => setQuality('smooth')}>
-            Smooth
-          </button>
-        </div>
+        <StagePortal active={stageFit && menuOpen}>
+          <div className="marble-tools">
+            <button type="button" onClick={() => sceneRef.current?.resetView()}>
+              Reset view
+            </button>
+            <button type="button" onClick={() => sceneRef.current?.topView()}>
+              Top
+            </button>
+            <button type="button" className={quality === 'high' ? 'is-active' : ''} onClick={() => setQuality('high')}>
+              High
+            </button>
+            <button type="button" className={quality === 'smooth' ? 'is-active' : ''} onClick={() => setQuality('smooth')}>
+              Smooth
+            </button>
+          </div>
+        </StagePortal>
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Chessboard } from 'react-chessboard'
 import type { BoardTheme } from '../data/themes'
 import { pieceRenderers } from '../data/pieceSets'
@@ -26,6 +26,9 @@ export type PlayBoardProps = {
   canDragPiece: (square: string | null) => boolean
   onSquare: (square: string) => void
   onDrop: (from: string, to: string) => boolean
+  stageFit?: boolean
+  menuOpen?: boolean
+  onThreeD?: (showing: boolean) => void
 }
 
 export function PlayBoard(props: PlayBoardProps) {
@@ -34,6 +37,12 @@ export function PlayBoard(props: PlayBoardProps) {
   const look = threeDLook(props.boardView)
   const want3d = isThreeDView(props.boardView) && !failed && look !== null
   const show3d = want3d && ready
+  const threeDRef = useRef(props.onThreeD)
+  threeDRef.current = props.onThreeD
+  useEffect(() => {
+    threeDRef.current?.(show3d)
+    return () => threeDRef.current?.(false)
+  }, [show3d])
 
   const squareStyles = useMemo(
     () =>
@@ -114,6 +123,8 @@ export function PlayBoard(props: PlayBoardProps) {
               setReady(false)
               setFailed(true)
             }}
+            stageFit={props.stageFit}
+            menuOpen={props.menuOpen}
           />
         </Suspense>
       ) : null}

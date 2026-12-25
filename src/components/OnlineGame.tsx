@@ -8,6 +8,7 @@ import { MoveHistory } from './MoveHistory'
 import { PlayerBar } from './PlayerBar'
 import { PromotionDialog } from './PromotionDialog'
 import { ReviewPanel } from './ReviewPanel'
+import { StagePortal } from './StagePortal'
 import { isPromotionMove, legalTargets, parseUciMove } from '../lib/chessUtils'
 import { hintForPosition, hintResultIsCurrent } from '../lib/hint'
 import { saveAccountGame, saveAccountNickname } from '../lib/account'
@@ -48,6 +49,10 @@ type OnlineGameProps = {
   muted: boolean
   onHome: () => void
   onOpenCode: (code: string) => void
+  stageFit?: boolean
+  menuOpen?: boolean
+  onThreeD?: (showing: boolean) => void
+  onMenuClose?: () => void
 }
 
 function soundFor(chess: Chess, flags: { capture: boolean; castle: boolean; promotion: boolean }): SoundKind {
@@ -59,7 +64,7 @@ function soundFor(chess: Chess, flags: { capture: boolean; castle: boolean; prom
   return 'move'
 }
 
-export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted, onHome, onOpenCode }: OnlineGameProps) {
+export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted, onHome, onOpenCode, stageFit = false, menuOpen = false, onThreeD, onMenuClose }: OnlineGameProps) {
   const identity = useMemo(() => loadIdentity(), [])
   const secret = useMemo(() => loadSeatSecret(code, identity.token), [code, identity.token])
   const playerId = useMemo(() => loadPlayerId(), [])
@@ -328,6 +333,21 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
     return true
   }
 
+  const requestRematch = () => {
+    if (game?.rematch_code) {
+      onOpenCode(game.rematch_code)
+      return
+    }
+    if (!game) return
+    void run(async () => {
+      const nextSecret = randomSecret()
+      const next = await createRematch(game, secret, identity.name, playerId, nextSecret)
+      if (next) saveSeatSecret(next.code, nextSecret)
+      if (next) onOpenCode(next.code)
+      return game
+    })
+  }
+
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl(code))
@@ -518,6 +538,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           clockMs={top.clockMs}
           low={top.low}
           presence={top.presence}
+          place="top"
         />
         <div className="board-stage no-eval">
           <p className={finished ? 'think-slot result-line' : 'think-slot'} role="status">
@@ -596,6 +617,9 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
                 setSelected(next.selected)
               }}
               onDrop={(from, to) => move(from as Square, to as Square)}
+              stageFit={stageFit}
+              menuOpen={menuOpen}
+              onThreeD={onThreeD}
             />
           </div>
         </div>
@@ -609,7 +633,9 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           clockMs={bottom.clockMs}
           low={bottom.low}
           presence={bottom.presence}
+          place="bottom"
         />
+        <StagePortal active={stageFit && menuOpen}>
         <div className="controls">
           <button type="button" className="secondary-button" onClick={onHome}>
             Home
@@ -661,19 +687,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
             <button
               type="button"
               className="primary-button"
-              onClick={() => {
-                if (game.rematch_code) {
-                  onOpenCode(game.rematch_code)
-                  return
-                }
-                void run(async () => {
-                  const nextSecret = randomSecret()
-                  const next = await createRematch(game, secret, identity.name, playerId, nextSecret)
-                  if (next) saveSeatSecret(next.code, nextSecret)
-                  if (next) onOpenCode(next.code)
-                  return game
-                })
-              }}
+              onClick={requestRematch}
               disabled={seat === 'spectator' && !game.rematch_code}
             >
               {game.rematch_code ? 'Join rematch' : 'Rematch'}
@@ -684,6 +698,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
               type="button"
               className="secondary-button"
               onClick={() => {
+                onMenuClose?.()
                 setReviewOpen(true)
                 if (sans.length > 0) setViewPly(sans.length - 1)
               }}
@@ -693,8 +708,23 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
             </button>
           ) : null}
         </div>
+        </StagePortal>
         {error ? <p className="form-error">{error}</p> : null}
+        {stageFit && finished && !reviewOpen && (seat !== 'spectator' || game.rematch_code) ? (
+          <div className="stage-result">
+            <p>{resultCopy(game)}</p>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={requestRematch}
+              disabled={seat === 'spectator' && !game.rematch_code}
+            >
+              {game.rematch_code ? 'Join rematch' : 'Rematch'}
+            </button>
+          </div>
+        ) : null}
       </section>
+      <StagePortal active={stageFit && menuOpen}>
       <aside className="move-panel">
         <div className="scrub-bar">
           <button type="button" className="secondary-button" onClick={() => jump(shownPly - 1)} disabled={shownPly === 0}>
@@ -708,6 +738,15 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           </button>
         </div>
         <p className="opening-name">{opening ?? (waiting ? game.time_control_label : 'Starting position')}</p>
+        {stageFit ? (
+          <div className="stage-room">
+            <strong className="room-code">{game.code}</strong>
+            <button type="button" className="secondary-button" onClick={() => void copyLink()}>
+              Copy invite link
+            </button>
+            {copied ? <p className="home-note">{copied}</p> : null}
+          </div>
+        ) : null}
         <MoveHistory moves={sans} labels={review ? review.moves.map((item) => item.label) : sans.map(() => null)} activePly={shownPly} onSelect={jump} />
         {seat === 'spectator' ? <p className="home-note">You are watching this game.</p> : null}
         <p className="hint-flag">{game.allow_hints ? 'Hints are on for this game' : 'Hints are off for this game'}</p>
@@ -736,6 +775,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           </form>
         ) : null}
       </aside>
+      </StagePortal>
       {pending && seat !== 'spectator' ? (
         <PromotionDialog
           color={seat}

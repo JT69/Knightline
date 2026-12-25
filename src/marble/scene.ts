@@ -3,6 +3,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { Chess, type Color, type PieceSymbol } from 'chess.js'
 import type { BoardOrientation } from '../types'
 import type { BoardQuality } from '../lib/boardView'
+import { boardPixelRatio } from '../lib/boardPixels'
+import { STAGE_FIT_INSET } from '../lib/stageLayout'
 import { fetchAsset, marbleUrl } from './assetLoad'
 import { createBoard, squareCenter, type BoardMarks } from './board'
 import { createCameraRig } from './cameraRig'
@@ -17,6 +19,7 @@ export interface MarbleScene {
   resetView: () => void
   topView: () => void
   resize: () => void
+  setStageFit: (on: boolean) => void
   squareAt: (clientX: number, clientY: number) => string | null
   squareScreen: (square: string) => { x: number; y: number }
   beginPointer: (id: number, x: number, y: number) => void
@@ -183,7 +186,7 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
     const width = parent?.clientWidth || options.canvas.clientWidth || 1
     const height = parent?.clientHeight || options.canvas.clientHeight || 1
     if (width < 2 || height < 2) return
-    const dpr = quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2.5) : Math.min(window.devicePixelRatio || 1, 1.5)
+    const dpr = boardPixelRatio(width, height, quality, 'marble', window.devicePixelRatio || 1)
     renderer.setPixelRatio(dpr)
     renderer.setSize(width, height, false)
     rig.resize(width, height)
@@ -296,6 +299,10 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
       invalidate()
     },
     resize,
+    setStageFit(on) {
+      rig.setFitInset(on ? STAGE_FIT_INSET : null)
+      resize()
+    },
     squareAt(clientX, clientY) {
       if (!pieces) return null
       const rect = options.canvas.getBoundingClientRect()

@@ -1,0 +1,17 @@
+{
+  "errors": [],
+  "notes": [
+    "Laptop stage captures cover Day Marble, Ebony and Ivory, and Crystal at 1280x720, 1440x900, 1920x1080, and 1366x650, White and Black, menu closed and open.",
+    "Menu opens by click, drag, and keyboard, and closes by Escape and by clicking the board.",
+    "Opening the menu and entering full screen kept the same canvas.",
+    "Hits: e2-e4, d2-d4 after resize, g1-f3 in browser full screen.",
+    "Escape closed the menu and left browser full screen on.",
+    "Phone portrait, phone landscape, and the laptop flat board matched 049e7fd with 0 changed pixels after the later overlay fixes.",
+    "Captured pieces stay visible in the corner bars and the square centres stay clear of the overlays.",
+    "Online clock game and online promotion used mocked rooms MOCK01 and MOCK03. A finished mocked room MOCK04 showed Rematch without opening the menu, and the menu kept the room code and invite link. No production rooms were created.",
+    "Spectator draw offer appeared without opening the menu.",
+    "Game review closed the menu, stayed on the 3D stage, and kept both player names visible.",
+    "When WebGL was unavailable, the flat layout returned and the stage handle disappeared."
+  ],
+  "rooms": []
+}

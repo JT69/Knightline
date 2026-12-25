@@ -15,6 +15,7 @@ type PlayerBarProps = {
   clockMs: number | null
   low: boolean
   presence?: 'online' | 'offline' | null
+  place?: 'top' | 'bottom'
 }
 
 export function PlayerBar({
@@ -27,9 +28,10 @@ export function PlayerBar({
   clockMs,
   low,
   presence = null,
+  place,
 }: PlayerBarProps) {
   return (
-    <div className="player-bar">
+    <div className={place ? `player-bar is-${place}` : 'player-bar'}>
       <BotAvatar color={avatar.fill} glyph={avatar.glyph} label={name} />
       <div className="player-id">
         <strong>

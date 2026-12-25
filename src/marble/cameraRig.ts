@@ -2,10 +2,13 @@ import * as THREE from 'three'
 import type { BoardOrientation } from '../types'
 import { tapSurvivesMovement } from '../lib/boardView'
 
+export type FitInset = { top: number; right: number; bottom: number; left: number }
+
 export interface CameraRig {
   camera: THREE.PerspectiveCamera
   update: (dt: number) => boolean
   resize: (width: number, height: number) => void
+  setFitInset: (inset: FitInset | null) => void
   reset: () => void
   top: () => void
   setSide: (side: BoardOrientation) => void
@@ -38,6 +41,9 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
   let minRadius = 7
   let maxRadius = 22
   let fitRadius = 14
+  let fitInset: FitInset | null = null
+  let viewWidth = 1
+  let viewHeight = 1
   let gesture = false
   let moved = 0
   const pointers = new Map<number, { x: number; y: number }>()
@@ -87,12 +93,22 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
     ]
     const frameVisible = corners.every(([x, y, z]) => {
       const projected = new THREE.Vector3(x, y, z).project(camera)
-      return Math.abs(projected.x) <= FIT_MARGIN && Math.abs(projected.y) <= FIT_MARGIN && projected.z < 1
+      if (projected.z >= 1) return false
+      if (!fitInset) {
+        return Math.abs(projected.x) <= FIT_MARGIN && Math.abs(projected.y) <= FIT_MARGIN
+      }
+      const xMin = -1 + (2 * fitInset.left) / Math.max(viewWidth, 1)
+      const xMax = 1 - (2 * fitInset.right) / Math.max(viewWidth, 1)
+      const yMax = 1 - (2 * fitInset.top) / Math.max(viewHeight, 1)
+      const yMin = -1 + (2 * fitInset.bottom) / Math.max(viewHeight, 1)
+      return projected.x >= xMin && projected.x <= xMax && projected.y >= yMin && projected.y <= yMax
     })
     return frameVisible && nearSpan <= NEAR_SPAN
   }
 
   const fit = (width: number, height: number) => {
+    viewWidth = width
+    viewHeight = height
     const aspect = width / Math.max(height, 1)
     camera.aspect = aspect
     camera.fov = 34
@@ -143,6 +159,10 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
       return true
     },
     resize: fit,
+    setFitInset(inset) {
+      fitInset = inset
+      fit(viewWidth, viewHeight)
+    },
     reset() {
       aimAtSide()
       theta = thetaGoal = sideTheta()

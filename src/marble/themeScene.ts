@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { Chess, type Color, type PieceSymbol } from 'chess.js'
 import type { BoardOrientation } from '../types'
+import { boardPixelRatio } from '../lib/boardPixels'
 import { CRYSTAL_ENABLED, type BoardQuality, type ThreeDLook } from '../lib/boardView'
+import { STAGE_FIT_INSET } from '../lib/stageLayout'
 import { createCameraRig } from './cameraRig'
 import { createLookBoard, type LookBoard } from './lookBoard'
 import { paintLookSquares } from './lookPaint'
@@ -183,7 +185,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       const width = parent?.clientWidth || options.canvas.clientWidth || 1
       const height = parent?.clientHeight || options.canvas.clientHeight || 1
       if (width < 2 || height < 2) return
-      const dpr = quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.5)
+      const dpr = boardPixelRatio(width, height, quality, 'theme', window.devicePixelRatio || 1)
       renderer.setPixelRatio(dpr)
       renderer.setSize(width, height, false)
       rig.resize(width, height)
@@ -298,6 +300,10 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
         invalidate()
       },
       resize,
+      setStageFit(on: boolean) {
+        rig.setFitInset(on ? STAGE_FIT_INSET : null)
+        resize()
+      },
       squareAt(clientX, clientY) {
         if (!pieces) return null
         const rect = options.canvas.getBoundingClientRect()

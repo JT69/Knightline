@@ -10,7 +10,7 @@
     "prebuild": "node scripts/copy-stockfish.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve.mjs --test src/lib/boardView.test.ts src/lib/hint.test.ts src/marble/cameraRig.test.ts src/marble/crystalPieces.test.ts src/marble/walnut.test.ts src/marble/boardCoordinates.test.ts src/data/boardChoices.test.ts && node scripts/piece-sets-test.mjs",
+    "test": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve.mjs --test src/lib/boardView.test.ts src/lib/hint.test.ts src/lib/stageLayout.test.ts src/lib/boardPixels.test.ts src/marble/cameraRig.test.ts src/marble/crystalPieces.test.ts src/marble/walnut.test.ts src/marble/boardCoordinates.test.ts src/data/boardChoices.test.ts && node scripts/piece-sets-test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
