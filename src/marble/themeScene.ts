@@ -157,6 +157,7 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       const crystalStudio = await import('./crystalStudio')
       studio = crystalStudio.createCrystalStudio(renderer)
       scene.add(studio.group)
+      if (studio.backdrop) scene.background = studio.backdrop
       scene.environment = studio.environment
       // Facet flash comes from the sparkle map. The windows and dark cards
       // have to stay stronger than the pale square under a small piece.

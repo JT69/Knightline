@@ -3,6 +3,7 @@ import * as THREE from 'three'
 export type CrystalStudio = {
   group: THREE.Group
   environment: THREE.Texture
+  backdrop?: THREE.Texture
   dispose: () => void
 }
 

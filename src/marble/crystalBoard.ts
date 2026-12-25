@@ -9,12 +9,15 @@ export function crystalBoard(): LookBoard {
   const glass = new THREE.MeshPhysicalMaterial({
     // A deep polished side. The sparkle map puts a hard highlight on it, and
     // the pale bevel reads as the cut edge.
-    color: 0x10181c,
-    roughness: 0.012,
-    metalness: 0.18,
-    clearcoat: 1,
-    clearcoatRoughness: 0.004,
-    envMapIntensity: 6.2,
+    // Lifted off black so the low view shows a glass side, not a black band.
+    color: 0x5d737a,
+    roughness: 0.12,
+    metalness: 0.04,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 1.6,
+    emissive: 0x2a3c42,
+    emissiveIntensity: 0.7,
     transmission: 0,
     specularIntensity: 1,
     specularColor: new THREE.Color(0xffffff),
@@ -45,8 +48,10 @@ export function crystalBoard(): LookBoard {
   })
   const foot = new THREE.MeshPhysicalMaterial({
     // Same body as the slab. A pale foot drew a bright line under the board in the low view.
-    color: 0x10181c,
-    roughness: 0.08,
+    color: 0x5d737a,
+    roughness: 0.12,
+    emissive: 0x2a3c42,
+    emissiveIntensity: 0.6,
     metalness: 0.12,
     clearcoat: 0.8,
     clearcoatRoughness: 0.04,

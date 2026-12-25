@@ -12,6 +12,8 @@ import type { CrystalStudio } from './studio'
 export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudio {
   const group = new THREE.Group()
   addMirrorRoom(group)
+  const backdrop = crystalBackdrop()
+  group.userData.backdrop = backdrop
 
   const sparkle = new THREE.Group()
   addSparkleRoom(sparkle)
@@ -32,7 +34,9 @@ export function createCrystalStudio(renderer: THREE.WebGLRenderer): CrystalStudi
   return {
     group,
     environment,
+    backdrop,
     dispose() {
+      backdrop.dispose()
       environment.dispose()
       group.traverse((obj) => {
         if (!(obj instanceof THREE.Mesh)) return
@@ -69,14 +73,14 @@ function addPane(
 function addMirrorRoom(group: THREE.Group) {
   const room = new THREE.Mesh(
     new THREE.BoxGeometry(240, 180, 240),
-    new THREE.MeshBasicMaterial({ color: 0x93a6b0, side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: 0x3d4a50, side: THREE.BackSide }),
   )
   room.position.y = 36
   group.add(room)
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(240, 240),
-    new THREE.MeshBasicMaterial({ color: 0x7e9098 }),
+    new THREE.MeshBasicMaterial({ color: 0x2c383c }),
   )
   floor.rotation.x = -Math.PI / 2
   floor.position.y = -1.24
@@ -89,7 +93,7 @@ function addMirrorRoom(group: THREE.Group) {
 
   const table = new THREE.Mesh(
     new THREE.CircleGeometry(48, 64),
-    new THREE.MeshBasicMaterial({ color: 0x7e9098 }),
+    new THREE.MeshBasicMaterial({ color: 0x2c383c }),
   )
   table.rotation.x = -Math.PI / 2
   table.position.y = -1.22
@@ -112,6 +116,25 @@ export function bindCrystalEnvironment(root: THREE.Object3D, environment: THREE.
       material.needsUpdate = true
     }
   })
+}
+
+/** Soft vertical gradient. Dark enough that white crystal and black crystal both separate from it. */
+export function crystalBackdrop(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 4
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Crystal backdrop needs a canvas')
+  const gradient = ctx.createLinearGradient(0, 0, 0, 256)
+  gradient.addColorStop(0, '#5a686e')
+  gradient.addColorStop(0.46, '#3a484e')
+  gradient.addColorStop(1, '#243034')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 4, 256)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
+  return texture
 }
 
 /** Environment only. Strong bright and dark shapes, so cut glass sparkles. */

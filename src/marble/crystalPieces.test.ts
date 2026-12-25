@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
-import { crystalPieceGeometry, crystalTriangleCount } from './crystalGeometry.ts'
+import { auditCrystalMesh, crystalKnightGeometry, crystalPieceGeometry, crystalTriangleCount } from './crystalGeometry.ts'
 import { crystalFaceCount, facetCrystal, fluteCrystal, subdivideCrystal } from './facetCrystal.ts'
 
 test('crystal facets stay flat and keep a usable face count', () => {
@@ -70,30 +70,72 @@ test('radial flutes turn a cylinder into flat crystal cuts', () => {
   fluted.dispose()
 })
 
-test('cut crystal king and knight stay flat-shaded and Staunton-sized', () => {
-  for (const color of ['w', 'b'] as const) {
-    for (const type of ['k', 'n'] as const) {
-      const geometry = crystalPieceGeometry(color, type)
-      assert.equal(geometry.index, null)
-      const normal = geometry.getAttribute('normal')
-      const position = geometry.getAttribute('position')
-      assert.ok(normal)
-      assert.ok(crystalTriangleCount(geometry) >= 80)
-      assert.ok(crystalTriangleCount(geometry) <= 900)
-      for (let face = 0; face < Math.min(16, crystalTriangleCount(geometry)); face++) {
-        const i = face * 3
-        assert.equal(normal.getX(i), normal.getX(i + 1))
-        assert.equal(normal.getY(i), normal.getY(i + 2))
-      }
-      geometry.computeBoundingBox()
-      const box = geometry.boundingBox
-      assert.ok(box)
-      assert.ok(box.min.y >= -1e-5)
-      const height = box.max.y - box.min.y
-      if (type === 'k') assert.ok(height > 1.55 && height < 1.8)
-      else assert.ok(height > 1.2 && height < 1.42)
-      geometry.dispose()
+function assertSolid(geometry: THREE.BufferGeometry, label: string) {
+  assert.equal(geometry.index, null, label)
+  const audit = auditCrystalMesh(geometry)
+  assert.equal(audit.openEdges, 0, `${label} has open edges`)
+  assert.equal(audit.oddEdges, 0, `${label} has edges shared by more than two faces`)
+  assert.ok(audit.volume > 0.01, `${label} volume ${audit.volume}`)
+  const normal = geometry.getAttribute('normal')
+  assert.ok(normal)
+  for (let face = 0; face < Math.min(16, audit.triangles); face++) {
+    const i = face * 3
+    assert.equal(normal.getX(i), normal.getX(i + 1))
+    assert.equal(normal.getY(i), normal.getY(i + 2))
+  }
+  geometry.computeBoundingBox()
+  const box = geometry.boundingBox
+  assert.ok(box)
+  assert.ok(box.min.y >= -1e-5)
+  return box.max.y - box.min.y
+}
+
+test('cut crystal king stays flat-shaded, closed and Staunton-sized', () => {
+  const geometry = crystalPieceGeometry('k')
+  const height = assertSolid(geometry, 'king')
+  assert.ok(crystalTriangleCount(geometry) >= 80)
+  assert.ok(crystalTriangleCount(geometry) <= 900)
+  assert.ok(height > 1.55 && height < 1.8)
+  geometry.dispose()
+})
+
+test('cut crystal knight is a closed Staunton solid with a horse-sized face count', async () => {
+  const fs = await import('node:fs')
+  const gltf = JSON.parse(fs.readFileSync(new URL('../../public/marble/models/chess_set.gltf', import.meta.url), 'utf8')) as {
+    meshes: Array<{ primitives: Array<{ attributes: { POSITION: number }; indices: number }> }>
+    accessors: Array<{ bufferView: number; byteOffset?: number; count: number; componentType: number }>
+    bufferViews: Array<{ byteOffset?: number; byteStride?: number }>
+  }
+  const bin = fs.readFileSync(new URL('../../public/marble/models/chess_set.bin', import.meta.url))
+  for (const meshIndex of [5, 22]) {
+    const prim = gltf.meshes[meshIndex].primitives[0]
+    const posA = gltf.accessors[prim.attributes.POSITION]
+    const posV = gltf.bufferViews[posA.bufferView]
+    const posStart = (posV.byteOffset ?? 0) + (posA.byteOffset ?? 0)
+    const positions = new Float32Array(posA.count * 3)
+    for (let i = 0; i < posA.count; i++) {
+      const offset = posStart + i * (posV.byteStride ?? 12)
+      positions[i * 3] = bin.readFloatLE(offset)
+      positions[i * 3 + 1] = bin.readFloatLE(offset + 4)
+      positions[i * 3 + 2] = bin.readFloatLE(offset + 8)
     }
+    const idxA = gltf.accessors[prim.indices]
+    const idxV = gltf.bufferViews[idxA.bufferView]
+    const idxStart = (idxV.byteOffset ?? 0) + (idxA.byteOffset ?? 0)
+    const indices = new Uint32Array(idxA.count)
+    for (let i = 0; i < idxA.count; i++) {
+      indices[i] = idxA.componentType === 5123 ? bin.readUInt16LE(idxStart + i * 2) : bin.readUInt32LE(idxStart + i * 4)
+    }
+    const source = new THREE.BufferGeometry()
+    source.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    source.setIndex(new THREE.BufferAttribute(indices, 1))
+    const geometry = await crystalKnightGeometry(source, 1 / 0.057888)
+    const height = assertSolid(geometry, `knight ${meshIndex}`)
+    assert.ok(crystalTriangleCount(geometry) >= 200)
+    assert.ok(crystalTriangleCount(geometry) <= 500)
+    assert.ok(height > 1.2 && height < 1.42)
+    geometry.dispose()
+    source.dispose()
   }
 })
 
