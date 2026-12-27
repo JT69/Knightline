@@ -1780,3 +1780,65 @@ html.stage-lock #root {
   max-width: none;
   overflow: hidden;
 }
+
+.capacity-pill {
+  margin: 0;
+  align-self: flex-start;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  font-weight: 700;
+}
+
+.live-games,
+.history-games {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.live-game {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  padding: 10px 12px;
+}
+
+.live-game strong,
+.live-game small {
+  display: block;
+}
+
+.live-game small {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.history-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.legal-page {
+  padding: 24px 16px 40px;
+}
+
+.legal-page section {
+  margin-top: 12px;
+}
+
+.legal-link a,
+.legal-page a {
+  color: inherit;
+}
+

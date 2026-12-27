@@ -2,6 +2,7 @@ import { Chess, type Color } from 'chess.js'
 import { timeControlById } from '../data/timeControls'
 import type { TimeControlId } from '../types'
 import { opposite, winsLine } from './chessUtils'
+import { pgnFromSans } from './historyFormat'
 import { supabase } from './supabaseClient'
 
 export type OnlineStatus = 'waiting' | 'active' | 'finished' | 'abandoned'
@@ -283,7 +284,7 @@ export async function submitMove(
   const finished = finishFromChess(chess)
   return writeGame(game, token, {
     fen: chess.fen(),
-    pgn: chess.pgn(),
+    pgn: pgnFromSans([...game.moves.map((item) => item.san), record.san]),
     moves: [...game.moves, record],
     turn: chess.turn(),
     draw_offer_by: null,

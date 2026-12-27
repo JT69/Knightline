@@ -15,6 +15,9 @@ import { BoardSheet } from './components/BoardSheet'
 import { HomeScreen, type LiveAdjustments, type MatchSetup } from './components/HomeScreen'
 import { OnlineGame } from './components/OnlineGame'
 import { OnlineLobby } from './components/OnlineLobby'
+import { currentAccount } from './lib/account'
+import { botGameResult } from './lib/gameResult'
+import { newBotGameCode, saveBotGame, type HistoryGame } from './lib/history'
 import { ReviewPanel } from './components/ReviewPanel'
 import { StageMenu, useBrowserFullscreen, useLaptopStage } from './components/StageMenu'
 import { StagePortal } from './components/StagePortal'
@@ -292,6 +295,18 @@ export default function App() {
   const [review, setReview] = useState<ReviewSummary | null>(null)
   const [boardOpen, setBoardOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
+  const [historyView, setHistoryView] = useState(false)
+  const historyViewRef = useRef(false)
+  const [historyOpponent, setHistoryOpponent] = useState<string | null>(null)
+  const parkedGame = useRef<{
+    game: Chess
+    startFen: string
+    playerColor: Color
+    resigned: boolean
+    timeout: TimeoutResult | null
+    clock: Clock
+  } | null>(null)
+  const savedBotGame = useRef('')
   const [hintNote, setHintNote] = useState('')
   const [resumeTick, setResumeTick] = useState(0)
   const boardFrameRef = useRef<HTMLDivElement | null>(null)
@@ -308,6 +323,29 @@ export default function App() {
   clockRef.current = clock
 
   const over = snapshot.status.over || resigned || timeoutResult !== null
+
+  useEffect(() => {
+    if (!over || historyView || atHome || onlineCode || snapshot.moves.length === 0) return
+    if (savedBotGame.current === snapshot.pgn) return
+    savedBotGame.current = snapshot.pgn
+    const outcome = botGameResult(gameRef.current, resigned, timeoutResult, playerColor)
+    const code = newBotGameCode()
+    void currentAccount()
+      .then((account) => {
+        if (!account.userId) return
+        return saveBotGame({
+          code,
+          result: outcome.result,
+          resultReason: outcome.reason,
+          pgn: snapshot.pgn,
+          opponentName: botById(settingsRef.current.botId).name,
+          moveCount: snapshot.moves.length,
+          opening: detectOpening(snapshot.moves),
+          playerColor,
+        })
+      })
+      .catch(() => undefined)
+  }, [atHome, historyView, onlineCode, over, playerColor, resigned, snapshot.moves, snapshot.pgn, timeoutResult])
 
   useEffect(() => {
     setThreeDFailed(false)
@@ -341,7 +379,7 @@ export default function App() {
   const showEval = settings.mode === 'assisted'
   const live = !viewing
   const playerTurn =
-    !atHome && !over && live && snapshot.turn === playerColor && !thinking && !reviewOpen
+    !atHome && !historyView && !over && live && snapshot.turn === playerColor && !thinking && !reviewOpen
   const theme = themeById(settings.theme)
   const bot = botById(settings.botId)
   const opening = detectOpening(snapshot.moves.slice(0, shownPly))
@@ -408,6 +446,7 @@ export default function App() {
   }, [settings])
 
   useEffect(() => {
+    if (historyView) return
     saveGame({
       startFen: startFenRef.current,
       moves: snapshot.moves,
@@ -433,6 +472,7 @@ export default function App() {
     settings,
     snapshot.moves,
     timeoutResult,
+    historyView,
   ])
 
   useEffect(() => bindWakeLockVisibility(), [])
@@ -895,6 +935,10 @@ export default function App() {
     setMatchDraft(matchFrom(settingsNext))
     rememberClock(createClock(timeControlById(matchDraft.timeControl), 'w'))
     resetBoardState(color)
+    setHistoryView(false)
+    historyViewRef.current = false
+    setHistoryOpponent(null)
+    parkedGame.current = null
     setAtHome(false)
     playSound('start', settingsNext.muted)
     void engineRef.current?.newGame()
@@ -953,6 +997,25 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const restoreParkedGame = () => {
+    const parked = parkedGame.current
+    if (!parked) return
+    gameRef.current = parked.game
+    startFenRef.current = parked.startFen
+    playerColorRef.current = parked.playerColor
+    resignedRef.current = parked.resigned
+    timeoutRef.current = parked.timeout
+    setPlayerColor(parked.playerColor)
+    setResigned(parked.resigned)
+    setTimeoutResult(parked.timeout)
+    rememberClock(parked.clock)
+    setSnapshot(takeSnapshot(parked.game, parked.resigned, parked.playerColor))
+    parkedGame.current = null
+    setHistoryView(false)
+    historyViewRef.current = false
+    setHistoryOpponent(null)
+  }
+
   const goHome = () => {
     const current = settingsRef.current
     setLiveDraft(liveFrom(current))
@@ -963,8 +1026,42 @@ export default function App() {
     setReviewOpen(false)
     setReviewProgress(null)
     setPendingPromotion(null)
-    if (!overRef.current) rememberClock(pauseClock(clockRef.current, performance.now()))
+    if (historyViewRef.current) restoreParkedGame()
+    else if (!overRef.current) rememberClock(pauseClock(clockRef.current, performance.now()))
     setAtHome(true)
+  }
+
+  const openHistoryGame = (game: HistoryGame) => {
+    if (!historyViewRef.current) {
+      const copy = new Chess()
+      copy.load(startFenRef.current)
+      for (const san of gameRef.current.history()) copy.move(san)
+      parkedGame.current = {
+        game: copy,
+        startFen: startFenRef.current,
+        playerColor: playerColorRef.current,
+        resigned: resignedRef.current,
+        timeout: timeoutRef.current,
+        clock: clockRef.current,
+      }
+    }
+    const color = game.player_color === 'b' ? 'b' : 'w'
+    setPlayerColor(color)
+    playerColorRef.current = color
+    const loaded = loadPgn(game.pgn)
+    if (loaded) {
+      restoreParkedGame()
+      return
+    }
+    setSnapshot(takeSnapshot(gameRef.current, false, color))
+    setSettings((current) => ({ ...current, orientation: orientationFor(color) }))
+    setHistoryOpponent(game.opponent_name)
+    setHistoryView(true)
+    historyViewRef.current = true
+    setOnlineCode(null)
+    setGameUrl(null)
+    setAtHome(false)
+    setReviewOpen(false)
   }
 
   const resumeGame = () => {
@@ -988,7 +1085,7 @@ export default function App() {
   }
 
   const undoTakeback = () => {
-    if (!takebacksAllowed) return
+    if (!takebacksAllowed || historyViewRef.current) return
     const current = gameRef.current
     if (current.history().length === 0) return
     haltEngine()
@@ -1034,7 +1131,7 @@ export default function App() {
   }
 
   const resignGame = () => {
-    if (over) return
+    if (over || historyViewRef.current) return
     haltEngine()
     setThinking(false)
     setHinting(false)
@@ -1118,8 +1215,8 @@ export default function App() {
     const isPlayer = color === playerColor
     const remaining = clock.limited ? (color === 'w' ? clock.whiteMs : clock.blackMs) : null
     return {
-      name: isPlayer ? 'You' : bot.name,
-      rating: isPlayer ? null : settings.elo,
+      name: isPlayer ? 'You' : historyView && historyOpponent ? historyOpponent : bot.name,
+      rating: isPlayer || historyView ? null : settings.elo,
       avatar: isPlayer
         ? { fill: '#d4a84a', glyph: 'pawn' as const }
         : { fill: bot.color, glyph: bot.glyph },
@@ -1228,6 +1325,9 @@ export default function App() {
               Play Online
             </button>
           </div>
+          <p className="home-note legal-link">
+            <a href="/legal">Licences and attribution</a>
+          </p>
           {lobbyTab === 'ai' ? (
             <HomeScreen
               inProgress={!over}
@@ -1249,7 +1349,12 @@ export default function App() {
               onStart={startNewGame}
             />
           ) : (
-            <OnlineLobby onEnter={enterOnline} />
+            <OnlineLobby
+              onEnter={enterOnline}
+              onWatch={enterOnline}
+              onOpenHistory={openHistoryGame}
+              onSignIn={() => setAccountOpen(true)}
+            />
           )}
         </div>
       ) : null}
@@ -1373,7 +1478,7 @@ export default function App() {
             >
               Undo
             </button>
-            <button type="button" className="danger-button" onClick={resignGame} disabled={over}>
+            <button type="button" className="danger-button" onClick={resignGame} disabled={over || historyView}>
               Resign
             </button>
           </div>

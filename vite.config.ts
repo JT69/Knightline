@@ -23,6 +23,9 @@ function hideCrystalFromRelease() {
 
 export default defineConfig({
   plugins: [react(), hideCrystalFromRelease()],
+  build: {
+    sourcemap: false,
+  },
   server: {
     host: true,
     port: 5173,

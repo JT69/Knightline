@@ -12,6 +12,8 @@ import { StagePortal } from './StagePortal'
 import { isPromotionMove, legalTargets, parseUciMove } from '../lib/chessUtils'
 import { hintForPosition, hintResultIsCurrent } from '../lib/hint'
 import { saveAccountGame, saveAccountNickname } from '../lib/account'
+import { heartbeatGame } from '../lib/liveGames'
+import { friendlyOnlineError } from '../lib/onlineErrors'
 import { inviteUrl, loadIdentity, saveOnlineCode } from '../lib/identity'
 import { loadNicknames, saveNickname } from '../lib/nicknames'
 import { loadPlayerId, loadSeatSecret, randomSecret, saveSeatSecret } from '../lib/seatSecret'
@@ -71,6 +73,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
   const [game, setGame] = useState<ChessGameRow | null>(null)
   const [seat, setSeat] = useState<Seat>('spectator')
   const [error, setError] = useState('')
+  const [reconnecting, setReconnecting] = useState(false)
   const [sending, setSending] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [present, setPresent] = useState<Record<string, true>>({})
@@ -139,7 +142,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
         }
         applyRow(row)
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not join the game')
+        if (!cancelled) setError(friendlyOnlineError(cause, 'Could not join the game'))
       }
     }
     void connect()
@@ -160,10 +163,23 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
         setPresent(next)
       })
       .subscribe(async (status) => {
-        if (status !== 'SUBSCRIBED') return
-        await channel.track({ online: true })
-        const row = await fetchGame(code, secret).catch(() => null)
-        if (!cancelled) applyRow(row)
+        if (status === 'SUBSCRIBED') {
+          if (!cancelled) setReconnecting(false)
+          await channel.track({ online: true })
+          const row = await fetchGame(code, secret).catch(() => null)
+          if (!cancelled) applyRow(row)
+          return
+        }
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          if (!cancelled) setReconnecting(true)
+          window.setTimeout(() => {
+            if (cancelled) return
+            void fetchGame(code, secret)
+              .then((row) => applyRow(row))
+              .catch(() => undefined)
+            void channel.subscribe()
+          }, 1200)
+        }
       })
 
     const refresh = () => {
@@ -182,6 +198,16 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
       void supabase.removeChannel(channel)
     }
   }, [code, identity.name, playerId, secret])
+
+  useEffect(() => {
+    if (!game || seat === 'spectator' || (game.status !== 'waiting' && game.status !== 'active')) return
+    const beat = () => {
+      void heartbeatGame(code, secret, playerId).catch(() => undefined)
+    }
+    beat()
+    const id = window.setInterval(beat, 20000)
+    return () => window.clearInterval(id)
+  }, [code, game?.status, playerId, seat, secret])
 
   useEffect(() => {
     if (!game || game.status !== 'waiting') return
@@ -296,7 +322,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
     } catch (cause) {
       const fresh = await fetchGame(current.code, secret).catch(() => null)
       applyRow(fresh)
-      setError(cause instanceof Error ? cause.message : 'Could not update the game')
+      setError(friendlyOnlineError(cause, 'Could not update the game'))
     } finally {
       setSending(false)
     }
@@ -711,6 +737,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           ) : null}
         </div>
         </StagePortal>
+        {reconnecting ? <p className="form-error">Reconnecting…</p> : null}
         {error ? <p className="form-error">{error}</p> : null}
         {stageFit && finished && !reviewOpen && (seat !== 'spectator' || game.rematch_code) ? (
           <div className="stage-result">

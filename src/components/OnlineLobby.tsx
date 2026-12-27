@@ -2,15 +2,23 @@ import { useEffect, useState } from 'react'
 import { TIME_CONTROLS } from '../data/timeControls'
 import { saveDisplayName } from '../lib/account'
 import { loadIdentity, loadOnlineCode, saveIdentity } from '../lib/identity'
+import { loadOnlineCapacity } from '../lib/liveGames'
 import { createOnlineGame, fetchGame } from '../lib/online'
+import { capacityLabel, friendlyOnlineError } from '../lib/onlineErrors'
 import { loadPlayerId, loadSeatSecret, randomSecret, saveSeatSecret } from '../lib/seatSecret'
 import type { TimeControlId } from '../types'
+import { HistoryScreen } from './HistoryScreen'
+import { LiveGames } from './LiveGames'
+import type { HistoryGame } from '../lib/history'
 
 type OnlineLobbyProps = {
   onEnter: (code: string) => void
+  onWatch: (code: string) => void
+  onOpenHistory: (game: HistoryGame) => void
+  onSignIn: () => void
 }
 
-export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
+export function OnlineLobby({ onEnter, onWatch, onOpenHistory, onSignIn }: OnlineLobbyProps) {
   const [name, setName] = useState(() => loadIdentity().name)
   const [side, setSide] = useState<'w' | 'b' | 'random'>('random')
   const [timeControl, setTimeControl] = useState<TimeControlId>('unlimited')
@@ -20,6 +28,24 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
   const [savedDetail, setSavedDetail] = useState('Checking the saved game…')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [capacity, setCapacity] = useState('0/10')
+
+  useEffect(() => {
+    let cancelled = false
+    const refresh = () => {
+      void loadOnlineCapacity()
+        .then((value) => {
+          if (!cancelled) setCapacity(capacityLabel(value.players, value.cap))
+        })
+        .catch(() => undefined)
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 15000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [])
 
   useEffect(() => {
     const code = loadOnlineCode()
@@ -70,7 +96,7 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
       saveSeatSecret(game.code, secret)
       onEnter(game.code)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create the game')
+      setError(friendlyOnlineError(cause, 'Could not create the game'))
     } finally {
       setBusy(false)
     }
@@ -92,7 +118,7 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
       }
       onEnter(game.code)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not join the game')
+      setError(friendlyOnlineError(cause, 'Could not join the game'))
     } finally {
       setBusy(false)
     }
@@ -100,6 +126,9 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
 
   return (
     <div className="home-screen">
+      <p className="capacity-pill" data-capacity={capacity}>
+        Players online {capacity}
+      </p>
       <label className="home-card name-field">
         Your name
         <input
@@ -187,6 +216,8 @@ export function OnlineLobby({ onEnter }: OnlineLobbyProps) {
         </button>
       </section>
       {error ? <p className="form-error">{error}</p> : null}
+      <LiveGames onWatch={onWatch} onSignIn={onSignIn} />
+      <HistoryScreen onOpen={onOpenHistory} onSignIn={onSignIn} />
     </div>
   )
 }
