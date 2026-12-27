@@ -1,0 +1,37 @@
+{
+  "name": "knightline-chess",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/copy-stockfish.mjs",
+    "predev": "node scripts/copy-stockfish.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/copy-stockfish.mjs",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "test": "node --experimental-strip-types --experimental-loader ./scripts/ts-resolve.mjs --test src/lib/boardView.test.ts src/lib/hint.test.ts src/lib/stageLayout.test.ts src/lib/boardPixels.test.ts src/lib/winsLine.test.ts src/lib/onlineErrors.test.ts src/lib/gameResult.test.ts src/marble/cameraRig.test.ts src/marble/crystalPieces.test.ts src/marble/walnut.test.ts src/marble/boardCoordinates.test.ts src/data/boardChoices.test.ts && node scripts/piece-sets-test.mjs",
+    "test:online": "node scripts/online-e2e.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "chess.js": "^1.4.0",
+    "react": "^19.3.1",
+    "react-chessboard": "^5.12.4",
+    "react-dom": "^19.3.1",
+    "stockfish": "^19.0.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  }
+}

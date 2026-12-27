@@ -1,0 +1,48 @@
+{
+  "errors": [],
+  "notes": [
+    "phone white midgame jade icons 2",
+    "phone black midgame jade icons 2",
+    "jade triangles 149678 calls 141",
+    "laptop menu open 1",
+    "jade requests 20 marble map requests 0",
+    "marble triangles 149678 calls 141",
+    "ebony triangles 74718 calls 35",
+    "picker 3D Day Marble | Ebony and Ivory | Crystal | Green Jade | Flat board",
+    "hit white 390x844 a1 -> a1",
+    "hit white 390x844 h1 -> h1",
+    "hit white 390x844 a8 -> a8",
+    "hit white 390x844 h8 -> h8",
+    "hit white 390x844 e5 -> e5",
+    "hit white 1440x900 a1 -> a1",
+    "hit white 1440x900 h1 -> h1",
+    "hit white 1440x900 a8 -> a8",
+    "hit white 1440x900 h8 -> h8",
+    "hit white 1440x900 e5 -> e5",
+    "fallback flat 1",
+    "hit black 390x844 a1 -> a1",
+    "hit black 390x844 h1 -> h1",
+    "hit black 390x844 a8 -> a8",
+    "hit black 390x844 h8 -> h8",
+    "hit black 390x844 e5 -> e5",
+    "hit black 1440x900 a1 -> a1",
+    "hit black 1440x900 h1 -> h1",
+    "hit black 1440x900 a8 -> a8",
+    "hit black 1440x900 h8 -> h8",
+    "hit black 1440x900 e5 -> e5"
+  ],
+  "stats": {
+    "jade": {
+      "triangles": 149678,
+      "calls": 141
+    },
+    "marble": {
+      "triangles": 149678,
+      "calls": 141
+    },
+    "ebony": {
+      "triangles": 74718,
+      "calls": 35
+    }
+  }
+}

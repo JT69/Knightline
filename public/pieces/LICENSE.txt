@@ -1,0 +1,14 @@
+Knightline piece sets
+=====================
+
+The SVG piece sets classic, line, bold, and flat are original artwork
+drawn for Knightline. They are not copied from Lichess, Chess.com,
+Wikipedia, or any other piece library.
+
+Licence: these files may be used, copied, and shown as part of the
+Knightline chess app, including on the public website. They are bundled
+with the app and are not loaded from a third-party server.
+
+The Traditional set is third-party artwork by Colin M.L. Burnett,
+used under the BSD licence. See traditional/LICENSE.txt for the source,
+attribution, and licence text.

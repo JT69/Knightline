@@ -1,0 +1,110 @@
+import { betterMoveUci, type ReviewSummary } from '../lib/review'
+import { graphPoint } from '../lib/review'
+import { formatScore } from '../lib/chessUtils'
+import type { MoveQuality } from '../types'
+
+type ReviewPanelProps = {
+  progress: number | null
+  review: ReviewSummary | null
+  activePly: number
+  moveCount: number
+  onJump: (ply: number) => void
+  onClose: () => void
+}
+
+const ORDER: MoveQuality[] = ['Book', 'Best', 'Good', 'Inaccuracy', 'Mistake', 'Blunder']
+
+export function ReviewPanel({ progress, review, activePly, moveCount, onJump, onClose }: ReviewPanelProps) {
+  const width = 320
+  const height = 88
+  const points = review?.moves ?? []
+  const coords = points.map((move, index) => {
+    const x = points.length === 1 ? width / 2 : (index / (points.length - 1)) * width
+    const y = height / 2 - (graphPoint(move.evalWhite) / 6) * (height / 2 - 8)
+    return { x, y, ply: move.ply }
+  })
+  const path = coords.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
+  const current = review?.moves.find((move) => move.ply === activePly) ?? null
+  const maxPly = review?.moves.length ?? moveCount
+
+  return (
+    <aside className="review-drawer" aria-label="Game review">
+      <div className="dialog-header">
+        <h2>Game review</h2>
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Close review">
+          ×
+        </button>
+      </div>
+      {progress !== null && !review ? (
+        <div>
+          <p className="status-meta">Analyzing moves… {Math.round(progress * 100)}%</p>
+          <div className="progress" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${Math.round(progress * 100)}%` }} />
+          </div>
+        </div>
+      ) : null}
+      {review ? (
+        <>
+          <div className="accuracy-row">
+            <div>
+              <span>White</span>
+              <strong>{review.whiteAccuracy === null ? '—' : `${review.whiteAccuracy}%`}</strong>
+            </div>
+            <div>
+              <span>Black</span>
+              <strong>{review.blackAccuracy === null ? '—' : `${review.blackAccuracy}%`}</strong>
+            </div>
+          </div>
+          <div className="review-steps">
+            <button type="button" className="secondary-button" onClick={() => onJump(0)} disabled={activePly <= 0}>
+              First
+            </button>
+            <button type="button" className="secondary-button" onClick={() => onJump(Math.max(0, activePly - 1))} disabled={activePly <= 0}>
+              Previous
+            </button>
+            <button type="button" className="secondary-button" onClick={() => onJump(Math.min(maxPly, activePly + 1))} disabled={activePly >= maxPly}>
+              Next
+            </button>
+            <button type="button" className="secondary-button" onClick={() => onJump(maxPly)} disabled={activePly >= maxPly}>
+              Last
+            </button>
+          </div>
+          {current ? (
+            <div className="review-move">
+              <strong>
+                {current.san} · {current.label}
+              </strong>
+              <span>Eval {formatScore(current.evalWhite, null)}</span>
+              <span>{betterMoveUci(current) ? `Better move ${betterMoveUci(current)}` : 'No better move'}</span>
+            </div>
+          ) : (
+            <p className="status-meta">Starting position</p>
+          )}
+          <div className="count-row">
+            {ORDER.map((label) => (
+              <span key={label} className={`count q-${label.toLowerCase()}`}>
+                {label} {review.counts[label]}
+              </span>
+            ))}
+          </div>
+          <svg className="eval-graph" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Evaluation graph">
+            <line x1="0" y1={height / 2} x2={width} y2={height / 2} />
+            {path ? <path d={path} /> : null}
+            {coords.map((point) => (
+              <circle
+                key={point.ply}
+                cx={point.x}
+                cy={point.y}
+                r={point.ply === activePly ? 5 : 3.5}
+                className={point.ply === activePly ? 'is-active' : undefined}
+                onClick={() => onJump(point.ply)}
+              >
+                <title>{`Move ${point.ply}`}</title>
+              </circle>
+            ))}
+          </svg>
+        </>
+      ) : null}
+    </aside>
+  )
+}

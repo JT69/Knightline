@@ -1,0 +1,7 @@
+Knightline Green Jade assets
+
+These maps load only when Green Jade is chosen.
+
+The colour maps are graded from the CC0 marble photographs already shipped with Day Marble (ambientCG Marble004 and Marble016, https://docs.ambientcg.com/license/). Normals and roughness are the same stone maps, copied here so a Jade game does not fetch the Day Marble files.
+
+The chess set mesh and the daylight HDRI stay in the Day Marble asset folder and load with the shared 3D scene.

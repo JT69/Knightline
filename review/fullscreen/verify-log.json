@@ -1,0 +1,30 @@
+{
+  "errors": [],
+  "notes": [
+    "crystal 1280x720 a1 -> a1",
+    "crystal 1280x720 h1 -> h1",
+    "crystal 1280x720 a8 -> a8",
+    "crystal 1280x720 h8 -> h8",
+    "crystal 1280x720 e5 -> e5",
+    "crystal 1440x900 a1 -> a1",
+    "crystal 1440x900 h1 -> h1",
+    "crystal 1440x900 a8 -> a8",
+    "crystal 1440x900 h8 -> h8",
+    "crystal 1440x900 e5 -> e5",
+    "crystal 1366x650 a1 -> a1",
+    "crystal 1366x650 h1 -> h1",
+    "crystal 1366x650 a8 -> a8",
+    "crystal 1366x650 h8 -> h8",
+    "crystal 1366x650 e5 -> e5",
+    "ebony black 1366 a1 -> a1",
+    "ebony black 1366 h1 -> h1",
+    "ebony black 1366 a8 -> a8",
+    "ebony black 1366 h8 -> h8",
+    "ebony black 1366 e5 -> e5",
+    "result pill You win · resignation card You win · resignation  Rematch",
+    "phone-portrait changed pixels 0 stage 0",
+    "phone-landscape changed pixels 0 stage 0",
+    "flat-laptop changed pixels 0 stage 0"
+  ],
+  "rooms": []
+}
