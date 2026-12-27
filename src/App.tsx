@@ -1285,6 +1285,7 @@ export default function App() {
             clockMs={topBar.clockMs}
             low={topBar.low}
             place="top"
+            boardView={settings.boardView}
           />
 
           <div className={showEval ? 'board-stage' : 'board-stage no-eval'}>
@@ -1336,6 +1337,7 @@ export default function App() {
             clockMs={bottomBar.clockMs}
             low={bottomBar.low}
             place="bottom"
+            boardView={settings.boardView}
           />
 
           {hintNote ? (

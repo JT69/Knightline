@@ -539,6 +539,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           low={top.low}
           presence={top.presence}
           place="top"
+          boardView={boardView}
         />
         <div className="board-stage no-eval">
           <p className={finished ? 'think-slot result-line' : 'think-slot'} role="status">
@@ -634,6 +635,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           low={bottom.low}
           presence={bottom.presence}
           place="bottom"
+          boardView={boardView}
         />
         <StagePortal active={stageFit && menuOpen}>
         <div className="controls">

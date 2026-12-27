@@ -506,6 +506,18 @@ h1 {
   line-height: 1;
 }
 
+.captured-glyph.is-jade {
+  display: inline-flex;
+  width: 1.05rem;
+  height: 1.15rem;
+}
+
+.captured-jade {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .material-plus {
   color: var(--brass-strong);
   font-weight: 700;

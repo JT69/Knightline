@@ -72,7 +72,23 @@ const STYLE = {
   blackPivot: 0.24,
 }
 
-export async function loadPieceSet(): Promise<PieceSet> {
+const JADE_STYLE = {
+  whiteRough: 0.16,
+  blackRough: 0.2,
+  clearcoatRoughness: 0.06,
+  whiteLift: 1.0,
+  blackLift: 1.08,
+  whiteEnv: 0.55,
+  blackEnv: 0.5,
+  whiteClearcoat: 0.46,
+  blackClearcoat: 0.4,
+  whiteContrast: 1.12,
+  blackContrast: 1.12,
+  whitePivot: 0.82,
+  blackPivot: 0.24,
+}
+
+export async function loadPieceSet(finish: 'marble' | 'jade' = 'marble'): Promise<PieceSet> {
   const [gltfBytes, binBytes] = await Promise.all([
     fetchAsset(marbleUrl('models/chess_set.gltf')),
     fetchAsset(marbleUrl('models/chess_set.bin')),
@@ -147,19 +163,21 @@ export async function loadPieceSet(): Promise<PieceSet> {
       actor.color === 'w' ? 0.11 : 0.53,
       (actor.root.userData.index as number) * 0.19,
     )
+    const style = finish === 'jade' ? JADE_STYLE : STYLE
     mesh.material = createMarbleMaterial({
       colorMap: maps.color,
       normalMap: maps.normal,
       roughMap: maps.rough,
       scale: actor.type === 'p' ? 3.1 : 2.35,
       offset,
-      roughness: actor.color === 'w' ? STYLE.whiteRough : STYLE.blackRough,
-      clearcoat: actor.color === 'w' ? STYLE.whiteClearcoat : STYLE.blackClearcoat,
-      clearcoatRoughness: STYLE.clearcoatRoughness,
-      lift: actor.color === 'w' ? STYLE.whiteLift : STYLE.blackLift,
-      contrast: actor.color === 'w' ? STYLE.whiteContrast : STYLE.blackContrast,
-      pivot: actor.color === 'w' ? STYLE.whitePivot : STYLE.blackPivot,
-      envIntensity: actor.color === 'w' ? STYLE.whiteEnv : STYLE.blackEnv,
+      roughness: actor.color === 'w' ? style.whiteRough : style.blackRough,
+      clearcoat: actor.color === 'w' ? style.whiteClearcoat : style.blackClearcoat,
+      clearcoatRoughness: style.clearcoatRoughness,
+      lift: actor.color === 'w' ? style.whiteLift : style.blackLift,
+      contrast: actor.color === 'w' ? style.whiteContrast : style.blackContrast,
+      pivot: actor.color === 'w' ? style.whitePivot : style.blackPivot,
+      envIntensity: actor.color === 'w' ? style.whiteEnv : style.blackEnv,
+      glow: finish === 'jade' ? (actor.color === 'w' ? 0.28 : 0.2) : 0,
     })
     if (prev instanceof THREE.Material) prev.dispose()
   }

@@ -3,7 +3,7 @@ import { BotAvatar } from './BotAvatar'
 import { CapturedPieces } from './CapturedPieces'
 import { formatClock } from '../lib/clock'
 import type { BotGlyph } from '../data/bots'
-import type { CapturedPiece } from '../types'
+import type { BoardViewId, CapturedPiece } from '../types'
 
 type PlayerBarProps = {
   name: string
@@ -16,6 +16,7 @@ type PlayerBarProps = {
   low: boolean
   presence?: 'online' | 'offline' | null
   place?: 'top' | 'bottom'
+  boardView?: BoardViewId
 }
 
 export function PlayerBar({
@@ -29,6 +30,7 @@ export function PlayerBar({
   low,
   presence = null,
   place,
+  boardView,
 }: PlayerBarProps) {
   return (
     <div className={place ? `player-bar is-${place}` : 'player-bar'}>
@@ -49,7 +51,7 @@ export function PlayerBar({
           {rating !== null ? <em className="rating-badge">{rating}</em> : null}
         </span>
       </div>
-      <CapturedPieces color={color} pieces={pieces} advantage={advantage} />
+      <CapturedPieces color={color} pieces={pieces} advantage={advantage} boardView={boardView} />
       {clockMs !== null ? (
         <span className={low ? 'clock is-low' : 'clock'} aria-label={`${name} clock`}>
           {formatClock(clockMs)}

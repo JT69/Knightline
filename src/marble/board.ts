@@ -37,7 +37,7 @@ export function squareCenter(square: string): THREE.Vector3 {
   return new THREE.Vector3(3.5 - file, 0, rank - 3.5)
 }
 
-export function createBoard(): BoardView {
+export function createBoard(finish: 'marble' | 'jade' = 'marble'): BoardView {
   const group = new THREE.Group()
   const boardTexture = new THREE.CanvasTexture(document.createElement('canvas'))
   boardTexture.colorSpace = THREE.SRGBColorSpace
@@ -105,7 +105,7 @@ export function createBoard(): BoardView {
 
   const paint = () => {
     if (!lightMap || !darkMap || !lastMarks) return
-    paintBoard(boardTexture, lightMap, darkMap, lastMarks)
+    paintBoard(boardTexture, lightMap, darkMap, lastMarks, finish)
   }
 
   return {
@@ -123,11 +123,12 @@ export function createBoard(): BoardView {
         roughness: 0.22,
         clearcoat: 0.62,
         clearcoatRoughness: 0.07,
-        lift: 0.62,
-        contrast: 2.4,
-        pivot: 0.82,
-        envIntensity: 0.9,
-        bump: 0.85,
+        lift: finish === 'jade' ? 0.96 : 0.62,
+        contrast: finish === 'jade' ? 1.18 : 2.4,
+        pivot: finish === 'jade' ? 0.48 : 0.82,
+        envIntensity: finish === 'jade' ? 1.05 : 0.9,
+        bump: finish === 'jade' ? 0.55 : 0.85,
+        glow: finish === 'jade' ? 0.22 : 0,
       })
       const previousFrame = frame.material
       frame.material = stone
@@ -243,6 +244,7 @@ function paintBoard(
   light: THREE.Texture,
   dark: THREE.Texture,
   marks: BoardMarks,
+  finish: 'marble' | 'jade',
 ): void {
   const size = 2048
   const canvas = texture.image as HTMLCanvasElement
@@ -277,7 +279,14 @@ function paintBoard(
       ctx.scale(scale, scale)
       const ox = ((seed * 37) % 180) - 90
       const oy = ((seed * 53) % 180) - 90
-      ctx.filter = darkSquare ? 'brightness(1.55) contrast(1.28)' : 'contrast(2.1) brightness(0.97)'
+      ctx.filter =
+        finish === 'jade'
+          ? darkSquare
+            ? 'brightness(1.08) contrast(1.12) saturate(1.08)'
+            : 'contrast(1.08) brightness(1.02) saturate(1.04)'
+          : darkSquare
+            ? 'brightness(1.55) contrast(1.28)'
+            : 'contrast(2.1) brightness(0.97)'
       ctx.drawImage(img, -cell * 0.95 + ox, -cell * 0.95 + oy, cell * 1.9, cell * 1.9)
       ctx.filter = 'none'
       ctx.restore()
@@ -292,7 +301,7 @@ function paintBoard(
         ctx.fillStyle = 'rgba(240, 188, 64, 0.38)'
         ctx.fillRect(x + inset, y + inset, cell - inset * 2, cell - inset * 2)
       }
-      if (marks.showCoordinates) drawCoordinate(ctx, square, file, rank, x, y, cell, darkSquare, marks.orientation)
+      if (marks.showCoordinates) drawCoordinate(ctx, square, file, rank, x, y, cell, darkSquare, marks.orientation, finish)
     }
   }
   texture.needsUpdate = true
@@ -324,10 +333,11 @@ function drawCoordinate(
   cell: number,
   darkSquare: boolean,
   orientation: 'white' | 'black',
+  finish: 'marble' | 'jade' = 'marble',
 ) {
   const layout = marbleCoordinateLayout(orientation, file, rank)
   if (!layout.rank && !layout.file) return
-  ctx.fillStyle = darkSquare ? '#f4f1ea' : '#2a241c'
+  ctx.fillStyle = finish === 'jade' ? (darkSquare ? '#e7f6ea' : '#123024') : darkSquare ? '#f4f1ea' : '#2a241c'
   ctx.font = `700 ${Math.round(cell * 0.22)}px sans-serif`
   const stamp = (
     text: string,

@@ -72,7 +72,9 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
     const loading =
       releasedLook === 'marble'
         ? import('../marble/scene').then((mod) => mod.createMarbleScene(sceneOptions))
-        : import('../marble/themeScene').then((mod) => mod.createThemeScene({ ...sceneOptions, look: releasedLook }))
+        : releasedLook === 'jade'
+          ? import('../marble/jadeScene').then((mod) => mod.createJadeScene(sceneOptions))
+          : import('../marble/themeScene').then((mod) => mod.createThemeScene({ ...sceneOptions, look: releasedLook }))
     void loading
       .then((scene) => {
         if (cancelled) {
@@ -95,8 +97,10 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
         )
         const debug = canvas as HTMLCanvasElement & {
           squareScreen?: (square: string) => { x: number; y: number }
+          sceneStats?: () => { triangles: number; calls: number }
         }
         debug.squareScreen = (square) => scene.squareScreen(square)
+        debug.sceneStats = () => scene.stats()
         readyRef.current()
       })
       .catch(fail)

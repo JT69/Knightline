@@ -14,6 +14,8 @@ export interface MarbleMaterialOptions {
   pivot: number
   envIntensity: number
   bump?: number
+  /** Soft green lift at grazing angles, used by Green Jade. */
+  glow?: number
 }
 
 const vertexHead = /* glsl */ `
@@ -37,6 +39,7 @@ uniform float uMarbleRoughness;
 uniform float uMarbleLift;
 uniform float uMarbleContrast;
 uniform float uMarblePivot;
+uniform float uJadeGlow;
 varying vec3 vMarblePos;
 varying vec3 vMarbleNrm;
 
@@ -74,6 +77,7 @@ export function createMarbleMaterial(options: MarbleMaterialOptions): THREE.Mesh
     shader.uniforms.uMarbleLift = { value: options.lift }
     shader.uniforms.uMarbleContrast = { value: options.contrast }
     shader.uniforms.uMarblePivot = { value: options.pivot }
+    shader.uniforms.uJadeGlow = { value: options.glow ?? 0 }
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${vertexHead}`)
@@ -92,6 +96,10 @@ export function createMarbleMaterial(options: MarbleMaterialOptions): THREE.Mesh
         marbleSrgb = clamp((marbleSrgb - vec3(uMarblePivot)) * uMarbleContrast + vec3(uMarblePivot), 0.0, 1.0);
         vec3 marbleRgb = pow(marbleSrgb, vec3(2.2));
         diffuseColor.rgb *= marbleRgb * uMarbleLift;
+        // Jade is translucent. A small green lift on the stone keeps a soft inner glow
+        // without a second transmission pass.
+        float jadeFacing = pow(1.0 - abs(marbleN.y), 1.35);
+        diffuseColor.rgb += vec3(0.05, 0.16, 0.09) * uJadeGlow * (0.35 + jadeFacing);
         `,
       )
       .replace(
@@ -116,7 +124,7 @@ export function createMarbleMaterial(options: MarbleMaterialOptions): THREE.Mesh
       )
   }
 
-  material.customProgramCacheKey = () => `marble-triplanar-day-${options.bump ?? 0.42}`
+  material.customProgramCacheKey = () => `marble-triplanar-day-${options.bump ?? 0.42}-${options.glow ?? 0}`
   return material
 }
 

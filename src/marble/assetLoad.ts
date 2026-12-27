@@ -13,3 +13,7 @@ export async function fetchAsset(url: string): Promise<ArrayBuffer> {
 export function marbleUrl(path: string): string {
   return `${import.meta.env.BASE_URL}marble/${path}`
 }
+
+export function jadeUrl(path: string): string {
+  return `${import.meta.env.BASE_URL}jade/${path}`
+}

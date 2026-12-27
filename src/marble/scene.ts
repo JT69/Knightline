@@ -5,7 +5,7 @@ import type { BoardOrientation } from '../types'
 import type { BoardQuality } from '../lib/boardView'
 import { boardPixelRatio } from '../lib/boardPixels'
 import { STAGE_FIT_INSET } from '../lib/stageLayout'
-import { fetchAsset, marbleUrl } from './assetLoad'
+import { fetchAsset, jadeUrl, marbleUrl } from './assetLoad'
 import { createBoard, squareCenter, type BoardMarks } from './board'
 import { createCameraRig } from './cameraRig'
 import { configureMarbleTexture } from './marbleMaterial'
@@ -22,6 +22,7 @@ export interface MarbleScene {
   setStageFit: (on: boolean) => void
   squareAt: (clientX: number, clientY: number) => string | null
   squareScreen: (square: string) => { x: number; y: number }
+  stats: () => { triangles: number; calls: number }
   beginPointer: (id: number, x: number, y: number) => void
   movePointer: (id: number, x: number, y: number) => void
   endPointer: (id: number) => void
@@ -35,6 +36,7 @@ export interface MarbleSceneOptions {
   quality: BoardQuality
   onSlowFrames: () => void
   onContextLost: () => void
+  stone?: 'marble' | 'jade'
 }
 
 export async function createMarbleScene(options: MarbleSceneOptions): Promise<MarbleScene> {
@@ -57,12 +59,13 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
 
+  const jade = options.stone === 'jade'
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0xc5d5e4)
+  scene.background = new THREE.Color(jade ? 0xc5d8cc : 0xc5d5e4)
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80)
   const rig = createCameraRig(camera)
   rig.setSide(options.orientation)
-  const board = createBoard()
+  const board = createBoard(jade ? 'jade' : 'marble')
   scene.add(board.group)
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x3a342c, 0.55)
@@ -143,23 +146,33 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
   }
 
   const loadMaps = async (id: string, res: '1k' | '2k'): Promise<PieceMaps> => {
+    const url = jade ? jadeUrl : marbleUrl
     const [color, normal, rough] = await Promise.all([
-      loadTexture(marbleUrl(`maps/${id}_${res}_color.jpg`), true),
-      loadTexture(marbleUrl(`maps/${id}_1k_normal.jpg`), false),
-      loadTexture(marbleUrl(`maps/${id}_1k_rough.jpg`), false),
+      loadTexture(url(`maps/${id}_${res}_color.jpg`), true),
+      loadTexture(url(`maps/${id}_1k_normal.jpg`), false),
+      loadTexture(url(`maps/${id}_1k_rough.jpg`), false),
     ])
     return { color, normal, rough }
   }
 
   const applyMaps = async (res: '1k' | '2k') => {
-    const [light, dark, white, black] = await Promise.all([
-      loadMaps('marble004', res),
-      loadMaps('marble016', res),
-      loadMaps('marble004', res),
-      loadMaps('marble016', res),
-    ])
+    const [light, dark, white, black, frame] = jade
+      ? await Promise.all([
+          loadMaps('jade_light', res),
+          loadMaps('jade_dark', res),
+          loadMaps('jade_white', res),
+          loadMaps('jade_black', res),
+          loadMaps('jade_frame', res),
+        ])
+      : await Promise.all([
+          loadMaps('marble004', res),
+          loadMaps('marble016', res),
+          loadMaps('marble004', res),
+          loadMaps('marble016', res),
+          loadMaps('marble004', res),
+        ])
     if (disposed) return
-    board.setStone(light.color, dark.color, white)
+    board.setStone(light.color, dark.color, frame)
     pieces?.restyle(white, black)
     invalidate()
   }
@@ -176,7 +189,7 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
   scene.environmentIntensity = 0.85
   pmrem.dispose()
 
-  pieces = await loadPieceSet()
+  pieces = await loadPieceSet(jade ? 'jade' : 'marble')
   scene.add(pieces.group)
   await applyMaps('1k')
   if (quality === 'high') void applyMaps('2k')
@@ -323,6 +336,9 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
     },
     squareScreen(square) {
       return squareScreenPoint(square)
+    },
+    stats() {
+      return { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }
     },
     beginPointer(id, x, y) {
       rig.beginPointer(id, x, y)

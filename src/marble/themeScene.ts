@@ -324,6 +324,9 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
       squareScreen(square) {
         return squareScreenPoint(square)
       },
+      stats() {
+        return { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }
+      },
       beginPointer(id, x, y) {
         rig.beginPointer(id, x, y)
         invalidate()

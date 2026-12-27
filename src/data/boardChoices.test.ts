@@ -7,11 +7,15 @@ test('the board picker offers Crystal while the release switch is on', () => {
   assert.equal(CRYSTAL_ENABLED, true)
   assert.deepEqual(
     BOARD_CHOICES.map((choice) => choice.id),
-    ['3d', 'ebony', 'crystal', 'flat'],
+    ['3d', 'ebony', 'crystal', 'jade', 'flat'],
   )
   assert.deepEqual(
     BOARD_CHOICES.map((choice) => choice.name),
-    ['3D Day Marble', 'Ebony and Ivory', 'Crystal', 'Flat board'],
+    ['3D Day Marble', 'Ebony and Ivory', 'Crystal', 'Green Jade', 'Flat board'],
+  )
+  assert.equal(
+    BOARD_CHOICES.some((choice) => choice.id === 'jade' && choice.name === 'Green Jade' && choice.thumb.includes('thumb-jade')),
+    true,
   )
   assert.equal(
     BOARD_CHOICES.some((choice) => choice.id === 'crystal' && choice.thumb.includes('thumb-crystal')),

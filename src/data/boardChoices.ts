@@ -13,6 +13,7 @@ const ALL_BOARD_CHOICES: BoardChoice[] = [
   { id: '3d', name: '3D Day Marble', thumb: thumb('thumb-day.svg') },
   { id: 'ebony', name: 'Ebony and Ivory', thumb: thumb('thumb-ebony.svg') },
   { id: 'crystal', name: 'Crystal', thumb: thumb('thumb-crystal.svg') },
+  { id: 'jade', name: 'Green Jade', thumb: thumb('thumb-jade.svg') },
   { id: 'flat', name: 'Flat board', thumb: thumb('thumb-flat.svg') },
 ]
 

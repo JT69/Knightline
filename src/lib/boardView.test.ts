@@ -54,10 +54,20 @@ test('Ebony and Ivory is a 3D look, and Flat is not', () => {
   assert.equal(isThreeDView('flat'), false)
 })
 
+test('Green Jade is a saved 3D choice, and Day Marble stays the default', () => {
+  assert.equal(parseBoardView('jade'), 'jade')
+  assert.equal(isBoardViewId('jade'), true)
+  assert.equal(threeDLook('jade'), 'jade')
+  assert.equal(isThreeDView('jade'), true)
+  assert.equal(DEFAULT_BOARD_VIEW, '3d')
+  assert.equal(parseBoardView(undefined), '3d')
+})
+
 test('a saved board choice is kept, and an older save without one opens as 3D', () => {
   assert.equal(parseBoardView(undefined), '3d')
   assert.equal(parseBoardView('flat'), 'flat')
   assert.equal(parseBoardView('3d'), '3d')
   assert.equal(parseBoardView('ebony'), 'ebony')
   assert.equal(parseBoardView('crystal'), 'crystal')
+  assert.equal(parseBoardView('jade'), 'jade')
 })
