@@ -10,13 +10,13 @@ type CapturedPiecesProps = {
 }
 
 const JADE_FILL: Record<Color, string> = {
-  w: '#d7efe0',
-  b: '#0c2c1c',
+  w: '#b8d8b0',
+  b: '#1f6b3a',
 }
 
 function JadeIcon({ color, type }: { color: Color; type: PieceSymbol }) {
   const fill = JADE_FILL[color]
-  const stroke = color === 'w' ? '#7eaa8c' : '#1d5a3a'
+  const stroke = color === 'w' ? '#6fa56c' : '#0f4a28'
   return (
     <svg className="captured-jade" viewBox="0 0 24 24" aria-hidden="true">
       <ellipse cx="12" cy="20.2" rx="6.2" ry="1.7" fill={fill} stroke={stroke} strokeWidth="0.7" />

@@ -73,19 +73,19 @@ const STYLE = {
 }
 
 const JADE_STYLE = {
-  whiteRough: 0.16,
-  blackRough: 0.2,
-  clearcoatRoughness: 0.06,
+  whiteRough: 0.12,
+  blackRough: 0.16,
+  clearcoatRoughness: 0.045,
   whiteLift: 1.0,
-  blackLift: 1.08,
-  whiteEnv: 0.55,
-  blackEnv: 0.5,
-  whiteClearcoat: 0.46,
-  blackClearcoat: 0.4,
-  whiteContrast: 1.12,
-  blackContrast: 1.12,
-  whitePivot: 0.82,
-  blackPivot: 0.24,
+  blackLift: 1.22,
+  whiteEnv: 0.34,
+  blackEnv: 0.4,
+  whiteClearcoat: 0.78,
+  blackClearcoat: 0.68,
+  whiteContrast: 1.06,
+  blackContrast: 1.08,
+  whitePivot: 0.72,
+  blackPivot: 0.3,
 }
 
 export async function loadPieceSet(finish: 'marble' | 'jade' = 'marble'): Promise<PieceSet> {
@@ -177,7 +177,11 @@ export async function loadPieceSet(finish: 'marble' | 'jade' = 'marble'): Promis
       contrast: actor.color === 'w' ? style.whiteContrast : style.blackContrast,
       pivot: actor.color === 'w' ? style.whitePivot : style.blackPivot,
       envIntensity: actor.color === 'w' ? style.whiteEnv : style.blackEnv,
-      glow: finish === 'jade' ? (actor.color === 'w' ? 0.28 : 0.2) : 0,
+      glow: finish === 'jade' ? (actor.color === 'w' ? 0.16 : 0.22) : 0,
+      sss: finish === 'jade' ? (actor.color === 'w' ? 0.62 : 0.78) : 0,
+      scatter: finish === 'jade' ? (actor.color === 'w' ? 0xb8d8b0 : 0x2f8a4e) : 0x000000,
+      sheen: finish === 'jade' ? 0.38 : 0,
+      sheenColor: finish === 'jade' ? (actor.color === 'w' ? 0xc5e4bc : 0x2f8a4e) : 0x000000,
     })
     if (prev instanceof THREE.Material) prev.dispose()
   }

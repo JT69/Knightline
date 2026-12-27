@@ -49,12 +49,13 @@ export function createBoard(finish: 'marble' | 'jade' = 'marble'): BoardView {
     textureWidth: 1024,
     textureHeight: 1024,
     multisample: 4,
-    shader: boardShader(boardTexture),
+    shader: boardShader(boardTexture, finish),
   })
   // Reflector clones shader uniforms, including the board texture. The clone keeps
   // its own upload version, so later canvas paints would never reach the GPU.
   const boardMaterial = reflector.material as THREE.ShaderMaterial
   boardMaterial.uniforms.boardMap.value = boardTexture
+  if (boardMaterial.uniforms.uJade) boardMaterial.uniforms.uJade.value = finish === 'jade' ? 1 : 0
   reflector.rotation.x = -Math.PI / 2
   group.add(reflector)
 
@@ -123,12 +124,16 @@ export function createBoard(finish: 'marble' | 'jade' = 'marble'): BoardView {
         roughness: 0.22,
         clearcoat: 0.62,
         clearcoatRoughness: 0.07,
-        lift: finish === 'jade' ? 0.96 : 0.62,
-        contrast: finish === 'jade' ? 1.18 : 2.4,
-        pivot: finish === 'jade' ? 0.48 : 0.82,
-        envIntensity: finish === 'jade' ? 1.05 : 0.9,
-        bump: finish === 'jade' ? 0.55 : 0.85,
-        glow: finish === 'jade' ? 0.22 : 0,
+        lift: finish === 'jade' ? 1.02 : 0.62,
+        contrast: finish === 'jade' ? 1.12 : 2.4,
+        pivot: finish === 'jade' ? 0.32 : 0.82,
+        envIntensity: finish === 'jade' ? 0.72 : 0.9,
+        bump: finish === 'jade' ? 0.62 : 0.85,
+        glow: finish === 'jade' ? 0.18 : 0,
+        sss: finish === 'jade' ? 0.28 : 0,
+        scatter: finish === 'jade' ? 0x1a5a34 : 0x000000,
+        sheen: finish === 'jade' ? 0.35 : 0,
+        sheenColor: finish === 'jade' ? 0x2a7a48 : 0x000000,
       })
       const previousFrame = frame.material
       frame.material = stone
@@ -179,7 +184,7 @@ export function createBoard(finish: 'marble' | 'jade' = 'marble'): BoardView {
   }
 }
 
-function boardShader(boardMap: THREE.Texture): THREE.ShaderMaterial {
+function boardShader(boardMap: THREE.Texture, finish: 'marble' | 'jade'): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       color: { value: null },
@@ -188,6 +193,7 @@ function boardShader(boardMap: THREE.Texture): THREE.ShaderMaterial {
       boardMap: { value: boardMap },
       uReflect: { value: 0.52 },
       uRough: { value: 0.06 },
+      uJade: { value: finish === 'jade' ? 1 : 0 },
     },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix;
@@ -207,6 +213,7 @@ function boardShader(boardMap: THREE.Texture): THREE.ShaderMaterial {
       uniform sampler2D boardMap;
       uniform float uReflect;
       uniform float uRough;
+      uniform float uJade;
       varying vec4 vReflectUv;
       varying vec2 vBoardUv;
       varying vec3 vWorld;
@@ -231,6 +238,16 @@ function boardShader(boardMap: THREE.Texture): THREE.ShaderMaterial {
         float sheen = mix(0.12, 0.26, fresnel) * (1.0 - uRough * 0.25);
         vec3 polished = board * 0.90 + softRefl * sheen * (1.0 - board);
         color = mix(color, polished, charcoal);
+        if (uJade > 0.5) {
+          // Pale sky reflections were bleaching the celadon squares. Keep the
+          // polish, but tint the reflection so both square colours stay jade.
+          vec3 jadeRefl = mix(refl, refl * vec3(0.72, 1.0, 0.78), 0.55);
+          float jadeMirror = mix(0.24, 0.46, fresnel);
+          color = mix(board * 1.02, jadeRefl, jadeMirror);
+          float jadeDark = 1.0 - smoothstep(0.12, 0.38, dot(board, vec3(0.28, 0.55, 0.22)));
+          vec3 jadeSoft = board * 0.94 + jadeRefl * mix(0.14, 0.28, fresnel) * (1.0 - board);
+          color = mix(color, jadeSoft, jadeDark);
+        }
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -282,8 +299,8 @@ function paintBoard(
       ctx.filter =
         finish === 'jade'
           ? darkSquare
-            ? 'brightness(1.08) contrast(1.12) saturate(1.08)'
-            : 'contrast(1.08) brightness(1.02) saturate(1.04)'
+            ? 'brightness(1.12) contrast(1.16) saturate(1.18)'
+            : 'contrast(1.1) brightness(0.98) saturate(1.16)'
           : darkSquare
             ? 'brightness(1.55) contrast(1.28)'
             : 'contrast(2.1) brightness(0.97)'

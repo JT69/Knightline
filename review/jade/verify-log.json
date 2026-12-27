@@ -29,9 +29,7 @@
     "hit black 1440x900 h1 -> h1",
     "hit black 1440x900 a8 -> a8",
     "hit black 1440x900 h8 -> h8",
-    "hit black 1440x900 e5 -> e5",
-    "laptop pull-down menu opened",
-    "phone white and black start stayed at the starting position"
+    "hit black 1440x900 e5 -> e5"
   ],
   "stats": {
     "jade": {

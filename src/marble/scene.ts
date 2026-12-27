@@ -61,14 +61,14 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
 
   const jade = options.stone === 'jade'
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(jade ? 0xc5d8cc : 0xc5d5e4)
+  scene.background = new THREE.Color(jade ? 0x6d8a78 : 0xc5d5e4)
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80)
   const rig = createCameraRig(camera)
   rig.setSide(options.orientation)
   const board = createBoard(jade ? 'jade' : 'marble')
   scene.add(board.group)
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x3a342c, 0.55)
+  const hemi = new THREE.HemisphereLight(jade ? 0xd5ead8 : 0xffffff, jade ? 0x1c3a28 : 0x3a342c, 0.55)
   scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xfff6ea, 2.4)
   sun.position.set(4.5, 9, 3.5)
@@ -186,7 +186,7 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
   textures.push(hdri)
   const pmrem = new THREE.PMREMGenerator(renderer)
   scene.environment = pmrem.fromEquirectangular(hdri).texture
-  scene.environmentIntensity = 0.85
+  scene.environmentIntensity = jade ? 0.62 : 0.85
   pmrem.dispose()
 
   pieces = await loadPieceSet(jade ? 'jade' : 'marble')
