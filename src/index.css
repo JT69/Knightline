@@ -1812,6 +1812,199 @@ html.stage-lock #root {
   overflow: hidden;
 }
 
+/*
+ * Desktop flat side panes: keep the centered board size, fill empty side
+ * margins with history (left) and menu/actions (right). No pull-down Menu.
+ */
+.app-shell.is-stage.is-flat-sides {
+  --flat-side-gap: 10px;
+  --flat-side-width: max(
+    0px,
+    calc((100vw - min(calc(100vw - 32px), calc(100dvh - 114px))) / 2 - var(--flat-side-gap) * 2)
+  );
+}
+
+.app-shell.is-stage.is-flat-sides:not(.menu-open) .topbar,
+.app-shell.is-stage.is-flat-sides:not(.menu-open) .controls,
+.app-shell.is-stage.is-flat-sides:not(.menu-open) .move-panel {
+  display: flex;
+}
+
+.app-shell.is-stage.is-flat-sides .player-bar {
+  width: min(320px, var(--flat-side-width));
+  max-width: calc(50vw - 24px);
+}
+
+.app-shell.is-stage.is-flat-sides .player-bar.is-top {
+  top: var(--flat-side-gap);
+  left: var(--flat-side-gap);
+  right: auto;
+}
+
+.app-shell.is-stage.is-flat-sides .player-bar.is-bottom {
+  top: auto;
+  bottom: var(--flat-side-gap);
+  left: var(--flat-side-gap);
+  right: auto;
+}
+
+.app-shell.is-stage.is-flat-sides .move-panel {
+  position: fixed;
+  z-index: 22;
+  left: var(--flat-side-gap);
+  top: 58px;
+  bottom: 58px;
+  width: min(320px, var(--flat-side-width));
+  max-width: calc(50vw - 24px);
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  gap: 8px;
+  background: rgba(20, 17, 14, 0.86);
+  box-shadow: none;
+}
+
+.app-shell.is-stage.is-flat-sides .move-history {
+  max-height: none;
+  flex: 1 1 auto;
+  min-height: 120px;
+}
+
+.app-shell.is-stage.is-flat-sides .think-slot {
+  top: var(--flat-side-gap);
+  right: var(--flat-side-gap);
+  left: auto;
+  width: min(320px, var(--flat-side-width));
+  max-width: calc(50vw - 24px);
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.app-shell.is-stage.is-flat-sides .topbar {
+  position: fixed;
+  z-index: 22;
+  top: 52px;
+  right: var(--flat-side-gap);
+  left: auto;
+  width: min(320px, var(--flat-side-width));
+  max-width: calc(50vw - 24px);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(20, 17, 14, 0.86);
+  box-shadow: none;
+}
+
+.app-shell.is-stage.is-flat-sides .topbar .brand {
+  width: 100%;
+}
+
+.app-shell.is-stage.is-flat-sides .top-actions {
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.app-shell.is-stage.is-flat-sides .top-actions .secondary-button,
+.app-shell.is-stage.is-flat-sides .top-actions .icon-button,
+.app-shell.is-stage.is-flat-sides .top-actions .engine-pill {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+}
+
+.app-shell.is-stage.is-flat-sides .controls {
+  position: fixed;
+  z-index: 22;
+  right: var(--flat-side-gap);
+  bottom: var(--flat-side-gap);
+  left: auto;
+  top: auto;
+  width: min(320px, var(--flat-side-width));
+  max-width: calc(50vw - 24px);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  background: rgba(20, 17, 14, 0.86);
+  box-shadow: none;
+}
+
+.app-shell.is-stage.is-flat-sides .controls > * {
+  width: 100%;
+}
+
+.app-shell.is-stage.is-flat-sides .hint-flag,
+.app-shell.is-stage.is-flat-sides .form-error {
+  top: auto;
+  bottom: 150px;
+  right: var(--flat-side-gap);
+  width: min(320px, var(--flat-side-width));
+  max-width: calc(50vw - 24px);
+  text-align: left;
+}
+
+.app-shell.is-stage.is-flat-sides .eval-wrap {
+  position: fixed;
+  z-index: 22;
+  top: 48px;
+  right: var(--flat-side-gap);
+  left: auto;
+  width: min(320px, var(--flat-side-width));
+  max-width: calc(50vw - 24px);
+  height: 12px;
+}
+
+.app-shell.is-stage.is-flat-sides.has-eval .topbar {
+  top: 70px;
+}
+
+/* Review docks in the left margin — never shrink the centered board. */
+.app-shell.is-stage.is-flat-sides.is-review .board-frame,
+.app-shell.is-stage.is-flat-sides.is-review .board-frame:has(.play-board.is-3d),
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .board-frame,
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .board-frame:has(.play-board.is-3d) {
+  inset: 0;
+  width: 100%;
+}
+
+.app-shell.is-stage.is-flat-sides .review-drawer {
+  left: 0;
+  right: auto;
+  width: min(340px, max(210px, var(--flat-side-width)));
+  border-left: 0;
+  border-right: 1px solid var(--line);
+  box-shadow: 16px 0 40px rgba(0, 0, 0, 0.28);
+}
+
+.app-shell.is-stage.is-flat-sides.is-review .think-slot,
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .think-slot,
+.app-shell.is-stage.is-flat-sides.is-review .hint-flag,
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .hint-flag,
+.app-shell.is-stage.is-flat-sides.is-review .form-error,
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .form-error,
+.app-shell.is-stage.is-flat-sides.is-review .eval-wrap,
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .eval-wrap,
+.app-shell.is-stage.is-flat-sides.is-review .topbar,
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .topbar,
+.app-shell.is-stage.is-flat-sides.is-review .controls,
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .controls {
+  right: var(--flat-side-gap);
+}
+
+.app-shell.is-stage.is-flat-sides.is-review .move-panel,
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .move-panel,
+.app-shell.is-stage.is-flat-sides.is-review .player-bar,
+.app-shell.is-stage.is-flat-sides:has(.layout.is-review) .player-bar {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .capacity-pill {
   margin: 0;
   align-self: flex-start;

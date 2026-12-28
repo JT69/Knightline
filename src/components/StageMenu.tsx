@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { fullscreenSupported, laptopStageMatches, pullCloses, pullOpens } from '../lib/stageLayout'
+import {
+  fullscreenSupported,
+  laptopStageMatches,
+  pullCloses,
+  pullOpens,
+  stageFlatSidePanesFit,
+} from '../lib/stageLayout'
 
 export function useLaptopStage(): boolean {
   const [on, setOn] = useState(() =>
@@ -7,6 +13,20 @@ export function useLaptopStage(): boolean {
   )
   useEffect(() => {
     const update = () => setOn(laptopStageMatches(window.innerWidth, window.innerHeight))
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  return on
+}
+
+/** Whether the desktop flat stage has room for permanent left/right panes. */
+export function useFlatSidePanes(): boolean {
+  const [on, setOn] = useState(() =>
+    typeof window === 'undefined' ? false : stageFlatSidePanesFit(window.innerWidth, window.innerHeight),
+  )
+  useEffect(() => {
+    const update = () => setOn(stageFlatSidePanesFit(window.innerWidth, window.innerHeight))
     update()
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)

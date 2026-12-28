@@ -53,6 +53,8 @@ type OnlineGameProps = {
   onOpenCode: (code: string) => void
   stageFit?: boolean
   menuOpen?: boolean
+  /** Desktop flat view with permanent left/right panes (no pull-down Menu). */
+  sidePanes?: boolean
   onThreeDFail?: () => void
   onMenuClose?: () => void
 }
@@ -66,7 +68,8 @@ function soundFor(chess: Chess, flags: { capture: boolean; castle: boolean; prom
   return 'move'
 }
 
-export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted, onHome, onOpenCode, stageFit = false, menuOpen = false, onThreeDFail, onMenuClose }: OnlineGameProps) {
+export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted, onHome, onOpenCode, stageFit = false, menuOpen = false, sidePanes = false, onThreeDFail, onMenuClose }: OnlineGameProps) {
+  const portalMenu = stageFit && menuOpen && !sidePanes
   const identity = useMemo(() => loadIdentity(), [])
   const secret = useMemo(() => loadSeatSecret(code, identity.token), [code, identity.token])
   const playerId = useMemo(() => loadPlayerId(), [])
@@ -663,7 +666,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           place="bottom"
           boardView={boardView}
         />
-        <StagePortal active={stageFit && menuOpen}>
+        <StagePortal active={portalMenu}>
         <div className="controls">
           <button type="button" className="secondary-button" onClick={onHome}>
             Home
@@ -753,7 +756,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           </div>
         ) : null}
       </section>
-      <StagePortal active={stageFit && menuOpen}>
+      <StagePortal active={portalMenu}>
       <aside className="move-panel">
         <div className="scrub-bar">
           <button type="button" className="secondary-button" onClick={() => jump(shownPly - 1)} disabled={shownPly === 0}>

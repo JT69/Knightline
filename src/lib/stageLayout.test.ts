@@ -7,7 +7,10 @@ import {
   pullOpens,
   STAGE_FIT_INSET,
   STAGE_REVIEW_WIDTH,
+  STAGE_SIDE_PANE_MIN_MARGIN,
   stageFlatBoardSidePx,
+  stageFlatSideMarginPx,
+  stageFlatSidePanesFit,
 } from './stageLayout.ts'
 
 test('phones in portrait and landscape stay off the laptop stage', () => {
@@ -70,6 +73,32 @@ test('Game Review shrinks the flat stage board so the drawer does not clip it', 
       ),
     ),
   )
+})
+
+test('desktop flat side panes use empty margins without shrinking the board', () => {
+  assert.equal(STAGE_SIDE_PANE_MIN_MARGIN, 210)
+
+  const desk = { w: 1280, h: 800 }
+  const board = stageFlatBoardSidePx(desk.w, desk.h)
+  const margin = stageFlatSideMarginPx(desk.w, desk.h)
+  assert.equal(board, 800 - STAGE_FIT_INSET.top - STAGE_FIT_INSET.bottom)
+  assert.equal(margin, Math.floor((desk.w - board) / 2))
+  assert.ok(margin >= STAGE_SIDE_PANE_MIN_MARGIN)
+  assert.equal(stageFlatSidePanesFit(desk.w, desk.h), true)
+
+  assert.equal(stageFlatSidePanesFit(1440, 900), true)
+  assert.equal(stageFlatSidePanesFit(1024, 600), true)
+
+  // Nearly square: board fills most of the width, margins too tight for panes.
+  assert.equal(stageFlatSidePanesFit(1024, 900), false)
+  assert.ok(stageFlatSideMarginPx(1024, 900) < STAGE_SIDE_PANE_MIN_MARGIN)
+
+  // Side-pane margin ignores review so the board stays full-size with panes.
+  assert.equal(stageFlatSideMarginPx(1280, 800), Math.floor((1280 - board) / 2))
+  // Menu/review layout can still shrink the board on tall viewports; panes do not.
+  const tallBoard = stageFlatBoardSidePx(1440, 1200)
+  assert.ok(stageFlatBoardSidePx(1440, 1200, { reviewOpen: true }) < tallBoard)
+  assert.equal(stageFlatSideMarginPx(1440, 1200), Math.floor((1440 - tallBoard) / 2))
 })
 
 test('the full screen button stays hidden when the browser does not allow it', () => {

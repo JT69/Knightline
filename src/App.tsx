@@ -19,7 +19,8 @@ import { currentAccount } from './lib/account'
 import { botGameResult } from './lib/gameResult'
 import { newBotGameCode, saveBotGame, type HistoryGame } from './lib/history'
 import { ReviewPanel } from './components/ReviewPanel'
-import { StageMenu, useBrowserFullscreen, useLaptopStage } from './components/StageMenu'
+import { StageMenu, useBrowserFullscreen, useFlatSidePanes, useLaptopStage } from './components/StageMenu'
+import { isThreeDView } from './lib/boardView'
 import { StagePortal } from './components/StagePortal'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
 import { nextSelectedSquare } from './lib/selection'
@@ -315,10 +316,16 @@ export default function App() {
   const [resumeTick, setResumeTick] = useState(0)
   const boardFrameRef = useRef<HTMLDivElement | null>(null)
   const laptop = useLaptopStage()
+  const sidePanesFit = useFlatSidePanes()
   const fullscreen = useBrowserFullscreen()
   const [menuOpen, setMenuOpen] = useState(false)
   // Same maximized desktop stage for 3D and flat so switching board views stays unified.
   const stage = laptop && !atHome
+  const flatStage = stage && !isThreeDView(settings.boardView)
+  // Permanent left/right panes when flat margins are wide enough; otherwise keep the Menu.
+  const flatSides = flatStage && sidePanesFit
+  const stageMenu = stage && !flatSides
+  const portalMenu = stageMenu && menuOpen
 
   settingsRef.current = settings
   playerColorRef.current = playerColor
@@ -352,10 +359,10 @@ export default function App() {
   }, [atHome, historyView, onlineCode, over, playerColor, resigned, snapshot.moves, snapshot.pgn, timeoutResult])
 
   useEffect(() => {
-    if (!stage) setMenuOpen(false)
+    if (!stageMenu) setMenuOpen(false)
     document.documentElement.classList.toggle('stage-lock', stage)
     return () => document.documentElement.classList.remove('stage-lock')
-  }, [stage])
+  }, [stage, stageMenu])
 
   useEffect(() => {
     if (reviewOpen || boardOpen || accountOpen || importOpen) setMenuOpen(false)
@@ -1269,10 +1276,10 @@ export default function App() {
 
   return (
     <div
-      className={`${showEval && !onlineCode ? 'app-shell has-eval' : 'app-shell'}${onlineCode && !atHome ? ' is-online' : ''}${reviewOpen ? ' is-review' : ''}${stage ? ' is-stage' : ''}${stage && menuOpen ? ' menu-open' : ''}`}
+      className={`${showEval && !onlineCode ? 'app-shell has-eval' : 'app-shell'}${onlineCode && !atHome ? ' is-online' : ''}${reviewOpen ? ' is-review' : ''}${stage ? ' is-stage' : ''}${flatSides ? ' is-flat-sides' : ''}${stageMenu && menuOpen ? ' menu-open' : ''}`}
       data-theme={settings.theme}
     >
-      {stage ? (
+      {stageMenu ? (
         <StageMenu
           open={menuOpen}
           onOpen={() => setMenuOpen(true)}
@@ -1283,7 +1290,7 @@ export default function App() {
         />
       ) : null}
 
-      <StagePortal active={stage && menuOpen}>
+      <StagePortal active={portalMenu}>
       <header className="topbar">
         <div className="brand">
           {atHome || onlineCode ? null : (
@@ -1298,6 +1305,11 @@ export default function App() {
           </div>
         </div>
         <div className="top-actions">
+          {flatSides && fullscreen.supported ? (
+            <button type="button" className="secondary-button" onClick={fullscreen.toggle}>
+              {fullscreen.active ? 'Leave full screen' : 'Full screen'}
+            </button>
+          ) : null}
           {atHome ? null : (
             <button type="button" className="icon-button" onClick={() => setBoardOpen(true)}>
               Board
@@ -1408,6 +1420,7 @@ export default function App() {
           onOpenCode={enterOnline}
           stageFit={stage}
           menuOpen={menuOpen}
+          sidePanes={flatSides}
           onMenuClose={() => setMenuOpen(false)}
         />
       ) : null}
@@ -1494,7 +1507,7 @@ export default function App() {
               </button>
             </p>
           ) : null}
-          <StagePortal active={stage && menuOpen}>
+          <StagePortal active={portalMenu}>
           <div className="controls">
             <button
               type="button"
@@ -1519,7 +1532,7 @@ export default function App() {
           </StagePortal>
         </section>
 
-        <StagePortal active={stage && menuOpen}>
+        <StagePortal active={portalMenu}>
         <aside className="move-panel">
           <div className="scrub-bar">
             <button
