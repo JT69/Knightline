@@ -1775,6 +1775,8 @@ export default function App() {
         <ReviewPanel
           progress={reviewProgress}
           review={review}
+          moves={snapshot.moves}
+          labels={historyLabels}
           activePly={review?.moves.some((move) => move.ply === shownPly + 1) ? shownPly + 1 : shownPly}
           moveCount={snapshot.moves.length}
           onJump={jumpReview}

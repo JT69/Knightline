@@ -930,6 +930,8 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
         <ReviewPanel
           progress={reviewProgress}
           review={review}
+          moves={sans}
+          labels={review ? review.moves.map((item) => item.label) : sans.map(() => null)}
           activePly={reviewOpen && shownPly < sans.length ? shownPly + 1 : shownPly}
           moveCount={sans.length}
           onJump={(ply) => jump(Math.max(0, ply - 1))}
