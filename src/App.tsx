@@ -21,7 +21,13 @@ import { newBotGameCode, saveBotGame, type HistoryGame } from './lib/history'
 import { ReviewPanel } from './components/ReviewPanel'
 import { WinCelebration } from './components/WinCelebration'
 import { StageMenu, useBrowserFullscreen, useFlatSidePanes, useLaptopStage } from './components/StageMenu'
-import { StagePortal } from './components/StagePortal'
+import {
+  STAGE_MENU_BODY_ID,
+  STAGE_RIGHT_CONTROLS_ID,
+  STAGE_RIGHT_MENU_ID,
+  STAGE_RIGHT_STATUS_ID,
+  StagePortal,
+} from './components/StagePortal'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
 import { nextSelectedSquare } from './lib/selection'
 import { bindWakeLockVisibility, setWakeLockWanted } from './lib/wakeLock'
@@ -402,11 +408,14 @@ export default function App() {
   const beginWinReview = useCallback(() => {
     thinkingToken.current += 1
     void engineRef.current?.stop()
+    // Drop the modal first so keyboard focus can land inside Game Review.
+    setWinBanner(null)
+    clearWinTimers()
     setReviewOpen(true)
     const moves = gameRef.current.history().length
     if (moves > 0) setViewPly(moves - 1)
     setReviewFocusToken((token) => token + 1)
-  }, [])
+  }, [clearWinTimers])
 
   useEffect(() => {
     const becameOver = over && !prevOverRef.current
@@ -1376,7 +1385,21 @@ export default function App() {
         />
       ) : null}
 
-      <StagePortal active={portalMenu}>
+      {sidePanes ? (
+        <div id="stage-right-pane" className="stage-right-pane">
+          <div id="stage-right-status" className="stage-right-status" />
+          <div id="stage-right-menu" className="stage-right-menu" />
+          <div className="stage-right-bottom">
+            <div id="stage-right-tools" className="stage-right-tools" />
+            <div id="stage-right-controls" className="stage-right-controls" />
+          </div>
+        </div>
+      ) : null}
+
+      <StagePortal
+        active={portalMenu || sidePanes}
+        hostId={sidePanes ? STAGE_RIGHT_MENU_ID : STAGE_MENU_BODY_ID}
+      >
       <header className="topbar">
         <div className="brand">
           {atHome || onlineCode ? null : (
@@ -1528,9 +1551,11 @@ export default function App() {
           />
 
           <div className={showEval ? 'board-stage' : 'board-stage no-eval'}>
+            <StagePortal active={sidePanes} hostId={STAGE_RIGHT_STATUS_ID}>
             <p className={thinking || hinting ? 'think-slot is-on' : 'think-slot'} role="status">
               {turnLabel}
             </p>
+            </StagePortal>
             {showEval ? <EvalBar score={score} orientation={settings.orientation} /> : null}
             <div
               className="board-frame"
@@ -1594,7 +1619,10 @@ export default function App() {
               </button>
             </p>
           ) : null}
-          <StagePortal active={portalMenu}>
+          <StagePortal
+            active={portalMenu || sidePanes}
+            hostId={sidePanes ? STAGE_RIGHT_CONTROLS_ID : STAGE_MENU_BODY_ID}
+          >
           <div className="controls">
             <button
               type="button"
@@ -1770,8 +1798,6 @@ export default function App() {
             setWinBanner(null)
           }}
           onReview={() => {
-            clearWinTimers()
-            setWinBanner(null)
             beginWinReview()
           }}
         />

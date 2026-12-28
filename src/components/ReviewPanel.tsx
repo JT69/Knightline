@@ -43,8 +43,23 @@ export function ReviewPanel({
     if (focusToken == null) return
     const root = rootRef.current
     if (!root) return
-    root.focus({ preventScroll: false })
-    root.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const focusReview = () => {
+      const node = rootRef.current
+      if (!node) return
+      node.focus({ preventScroll: true })
+      node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    focusReview()
+    // Double rAF: wait until the win dialog unmounts and layout settles.
+    const outer = requestAnimationFrame(() => {
+      focusReview()
+      requestAnimationFrame(focusReview)
+    })
+    const backup = window.setTimeout(focusReview, 50)
+    return () => {
+      cancelAnimationFrame(outer)
+      window.clearTimeout(backup)
+    }
   }, [focusToken])
 
   return (
@@ -80,7 +95,7 @@ export function ReviewPanel({
               First
             </button>
             <button type="button" className="secondary-button" onClick={() => onJump(Math.max(0, activePly - 1))} disabled={activePly <= 0}>
-              Previous
+              Prev
             </button>
             <button type="button" className="secondary-button" onClick={() => onJump(Math.min(maxPly, activePly + 1))} disabled={activePly >= maxPly}>
               Next

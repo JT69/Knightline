@@ -9,7 +9,12 @@ import { PlayerBar } from './PlayerBar'
 import { PromotionDialog } from './PromotionDialog'
 import { ReviewPanel } from './ReviewPanel'
 import { WinCelebration } from './WinCelebration'
-import { StagePortal } from './StagePortal'
+import {
+  STAGE_MENU_BODY_ID,
+  STAGE_RIGHT_CONTROLS_ID,
+  STAGE_RIGHT_STATUS_ID,
+  StagePortal,
+} from './StagePortal'
 import { isPromotionMove, legalTargets, parseUciMove } from '../lib/chessUtils'
 import { hintForPosition, hintResultIsCurrent } from '../lib/hint'
 import { saveAccountGame, saveAccountNickname } from '../lib/account'
@@ -125,6 +130,9 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
 
   const beginWinReview = (moveCount: number) => {
     onMenuClose?.()
+    // Drop the modal first so keyboard focus can land inside Game Review.
+    setWinBanner(null)
+    clearWinTimers()
     setReviewOpen(true)
     if (moveCount > 0) setViewPly(moveCount - 1)
     setReviewFocusToken((token) => token + 1)
@@ -641,9 +649,11 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           boardView={boardView}
         />
         <div className="board-stage no-eval">
+          <StagePortal active={sidePanes} hostId={STAGE_RIGHT_STATUS_ID}>
           <p className={finished ? 'think-slot result-line' : 'think-slot'} role="status">
             {turnLabel}
           </p>
+          </StagePortal>
           {game.draw_offer_by && game.status === 'active' ? (
             <div className="draw-banner">
               {game.draw_offer_by === seat ? (
@@ -737,7 +747,10 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           place="bottom"
           boardView={boardView}
         />
-        <StagePortal active={portalMenu}>
+        <StagePortal
+          active={portalMenu || sidePanes}
+          hostId={sidePanes ? STAGE_RIGHT_CONTROLS_ID : STAGE_MENU_BODY_ID}
+        >
         <div className="controls">
           <button type="button" className="secondary-button" onClick={onHome}>
             Home
@@ -938,8 +951,6 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
             setWinBanner(null)
           }}
           onReview={() => {
-            clearWinTimers()
-            setWinBanner(null)
             beginWinReview(sans.length)
           }}
         />

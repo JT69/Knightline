@@ -1230,8 +1230,14 @@ input[type='range'] {
 .review-steps {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
   margin: 8px 0;
+}
+
+.review-steps .secondary-button {
+  min-width: 0;
+  padding-inline: 6px;
+  font-size: 0.85rem;
 }
 
 .review-move {
@@ -1752,10 +1758,11 @@ html.stage-lock #root {
   max-height: 220px;
 }
 
-.app-shell.is-stage.is-review .board-frame,
-.app-shell.is-stage.is-review .board-frame:has(.play-board.is-3d),
-.app-shell.is-stage:has(.layout.is-review) .board-frame,
-.app-shell.is-stage:has(.layout.is-review) .board-frame:has(.play-board.is-3d) {
+/* Pull-down Menu layout only — side panes keep the full-bleed 3D/flat stage. */
+.app-shell.is-stage.is-review:not(.is-side-panes) .board-frame,
+.app-shell.is-stage.is-review:not(.is-side-panes) .board-frame:has(.play-board.is-3d),
+.app-shell.is-stage:not(.is-side-panes):has(.layout.is-review) .board-frame,
+.app-shell.is-stage:not(.is-side-panes):has(.layout.is-review) .board-frame:has(.play-board.is-3d) {
   inset: 0 340px 0 0;
   width: auto;
 }
@@ -1814,8 +1821,8 @@ html.stage-lock #root {
 
 /*
  * Desktop side panes (flat + 3D): keep the centered board size, fill empty
- * margins with history (left) and menu/actions (right). No pull-down Menu.
- * 3D camera uses a matching left/right fit inset so corners stay clear.
+ * margins with history (left) and a flex-column right rail (status, menu,
+ * 3D tools, actions). No pull-down Menu. 3D camera uses matching insets.
  */
 .app-shell.is-stage.is-side-panes {
   --flat-side-gap: 10px;
@@ -1825,11 +1832,59 @@ html.stage-lock #root {
   );
 }
 
-.app-shell.is-stage.is-side-panes:not(.menu-open) .topbar,
-.app-shell.is-stage.is-side-panes:not(.menu-open) .controls,
-.app-shell.is-stage.is-side-panes:not(.menu-open) .move-panel,
-.app-shell.is-stage.is-side-panes:not(.menu-open) .marble-tools {
+.app-shell.is-stage.is-side-panes .stage-right-pane {
+  position: fixed;
+  z-index: 22;
+  top: var(--flat-side-gap);
+  right: var(--flat-side-gap);
+  bottom: var(--flat-side-gap);
+  width: min(320px, var(--flat-side-width));
+  max-width: calc(50vw - 24px);
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.app-shell.is-stage.is-side-panes .stage-right-status:empty,
+.app-shell.is-stage.is-side-panes .stage-right-menu:empty,
+.app-shell.is-stage.is-side-panes .stage-right-tools:empty,
+.app-shell.is-stage.is-side-panes .stage-right-controls:empty {
+  display: none;
+}
+
+.app-shell.is-stage.is-side-panes .stage-right-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.app-shell.is-stage.is-side-panes .stage-right-pane > *,
+.app-shell.is-stage.is-side-panes .stage-right-bottom > * {
+  pointer-events: auto;
+  min-width: 0;
+}
+
+.app-shell.is-stage.is-side-panes:not(.menu-open) .move-panel {
+  display: flex;
+}
+
+.app-shell.is-stage.is-side-panes .stage-right-pane .topbar,
+.app-shell.is-stage.is-side-panes .stage-right-pane .controls,
+.app-shell.is-stage.is-side-panes .stage-right-pane .marble-tools,
+.app-shell.is-stage.is-side-panes .stage-right-pane .think-slot {
+  display: flex;
+  position: relative;
+  inset: auto;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .app-shell.is-stage.is-side-panes .player-bar {
@@ -1872,24 +1927,13 @@ html.stage-lock #root {
   min-height: 120px;
 }
 
-.app-shell.is-stage.is-side-panes .think-slot {
-  top: var(--flat-side-gap);
-  right: var(--flat-side-gap);
-  left: auto;
-  width: min(320px, var(--flat-side-width));
-  max-width: calc(50vw - 24px);
+.app-shell.is-stage.is-side-panes .stage-right-pane .think-slot {
   justify-content: flex-start;
   text-align: left;
+  width: 100%;
 }
 
-.app-shell.is-stage.is-side-panes .topbar {
-  position: fixed;
-  z-index: 22;
-  top: 52px;
-  right: var(--flat-side-gap);
-  left: auto;
-  width: min(320px, var(--flat-side-width));
-  max-width: calc(50vw - 24px);
+.app-shell.is-stage.is-side-panes .stage-right-pane .topbar {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
@@ -1900,11 +1944,11 @@ html.stage-lock #root {
   box-shadow: none;
 }
 
-.app-shell.is-stage.is-side-panes .topbar .brand {
+.app-shell.is-stage.is-side-panes .stage-right-pane .topbar .brand {
   width: 100%;
 }
 
-.app-shell.is-stage.is-side-panes .top-actions {
+.app-shell.is-stage.is-side-panes .stage-right-pane .top-actions {
   width: 100%;
   flex-direction: column;
   align-items: stretch;
@@ -1912,23 +1956,15 @@ html.stage-lock #root {
   gap: 6px;
 }
 
-.app-shell.is-stage.is-side-panes .top-actions .secondary-button,
-.app-shell.is-stage.is-side-panes .top-actions .icon-button,
-.app-shell.is-stage.is-side-panes .top-actions .engine-pill {
+.app-shell.is-stage.is-side-panes .stage-right-pane .top-actions .secondary-button,
+.app-shell.is-stage.is-side-panes .stage-right-pane .top-actions .icon-button,
+.app-shell.is-stage.is-side-panes .stage-right-pane .top-actions .engine-pill {
   width: 100%;
   justify-content: center;
   text-align: center;
 }
 
-.app-shell.is-stage.is-side-panes .controls {
-  position: fixed;
-  z-index: 22;
-  right: var(--flat-side-gap);
-  bottom: var(--flat-side-gap);
-  left: auto;
-  top: auto;
-  width: min(320px, var(--flat-side-width));
-  max-width: calc(50vw - 24px);
+.app-shell.is-stage.is-side-panes .stage-right-pane .controls {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
@@ -1937,16 +1973,16 @@ html.stage-lock #root {
   box-shadow: none;
 }
 
-.app-shell.is-stage.is-side-panes .controls > * {
+.app-shell.is-stage.is-side-panes .stage-right-pane .controls > * {
   width: 100%;
 }
 
 .app-shell.is-stage.is-side-panes .hint-flag,
 .app-shell.is-stage.is-side-panes .form-error {
   top: auto;
-  bottom: 150px;
-  right: var(--flat-side-gap);
-  width: min(320px, var(--flat-side-width));
+  bottom: calc(var(--flat-side-gap) + 12px);
+  right: calc(var(--flat-side-gap) + min(320px, var(--flat-side-width)) + 8px);
+  width: min(280px, 40vw);
   max-width: calc(50vw - 24px);
   text-align: left;
 }
@@ -1954,49 +1990,51 @@ html.stage-lock #root {
 .app-shell.is-stage.is-side-panes .eval-wrap {
   position: fixed;
   z-index: 22;
-  top: 48px;
-  right: var(--flat-side-gap);
+  top: var(--flat-side-gap);
+  right: calc(var(--flat-side-gap) + min(320px, var(--flat-side-width)) + 8px);
   left: auto;
-  width: min(320px, var(--flat-side-width));
+  width: min(220px, 30vw);
   max-width: calc(50vw - 24px);
   height: 12px;
 }
 
-.app-shell.is-stage.is-side-panes.has-eval .topbar {
-  top: 70px;
-}
-
-/* Review docks in the left margin — never shrink the centered board. */
+/* Review docks in the left margin — never shrink the centered board/canvas. */
 .app-shell.is-stage.is-side-panes.is-review .board-frame,
 .app-shell.is-stage.is-side-panes.is-review .board-frame:has(.play-board.is-3d),
 .app-shell.is-stage.is-side-panes:has(.layout.is-review) .board-frame,
-.app-shell.is-stage.is-side-panes:has(.layout.is-review) .board-frame:has(.play-board.is-3d) {
+.app-shell.is-stage.is-side-panes:has(.layout.is-review) .board-frame:has(.play-board.is-3d),
+.app-shell.is-stage.is-side-panes .board-frame,
+.app-shell.is-stage.is-side-panes .board-frame:has(.play-board.is-3d) {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.app-shell.is-stage.is-side-panes .play-board,
+.app-shell.is-stage.is-side-panes .marble-board,
+.app-shell.is-stage.is-side-panes .marble-stage,
+.app-shell.is-stage.is-side-panes .marble-canvas {
+  width: 100%;
+  height: 100%;
 }
 
 .app-shell.is-stage.is-side-panes .review-drawer {
   left: 0;
   right: auto;
+  top: 0;
+  bottom: 0;
   width: min(340px, max(210px, var(--flat-side-width)));
+  height: 100%;
+  max-height: none;
   border-left: 0;
   border-right: 1px solid var(--line);
   box-shadow: 16px 0 40px rgba(0, 0, 0, 0.28);
-}
-
-.app-shell.is-stage.is-side-panes.is-review .think-slot,
-.app-shell.is-stage.is-side-panes:has(.layout.is-review) .think-slot,
-.app-shell.is-stage.is-side-panes.is-review .hint-flag,
-.app-shell.is-stage.is-side-panes:has(.layout.is-review) .hint-flag,
-.app-shell.is-stage.is-side-panes.is-review .form-error,
-.app-shell.is-stage.is-side-panes:has(.layout.is-review) .form-error,
-.app-shell.is-stage.is-side-panes.is-review .eval-wrap,
-.app-shell.is-stage.is-side-panes:has(.layout.is-review) .eval-wrap,
-.app-shell.is-stage.is-side-panes.is-review .topbar,
-.app-shell.is-stage.is-side-panes:has(.layout.is-review) .topbar,
-.app-shell.is-stage.is-side-panes.is-review .controls,
-.app-shell.is-stage.is-side-panes:has(.layout.is-review) .controls {
-  right: var(--flat-side-gap);
 }
 
 .app-shell.is-stage.is-side-panes.is-review .move-panel,
@@ -2007,15 +2045,7 @@ html.stage-lock #root {
   pointer-events: none;
 }
 
-.app-shell.is-stage.is-side-panes .marble-tools {
-  position: fixed;
-  z-index: 22;
-  left: auto;
-  right: var(--flat-side-gap);
-  bottom: auto;
-  top: auto;
-  width: min(320px, var(--flat-side-width));
-  max-width: calc(50vw - 24px);
+.app-shell.is-stage.is-side-panes .stage-right-pane .marble-tools {
   flex-wrap: wrap;
   justify-content: stretch;
   gap: 6px;
@@ -2024,25 +2054,27 @@ html.stage-lock #root {
   border-radius: 16px;
   background: rgba(20, 17, 14, 0.86);
   pointer-events: auto;
-  /* Sit above the Hint/Undo/Resign controls. */
-  bottom: 150px;
 }
 
-.app-shell.is-stage.is-side-panes .marble-tools button {
+.app-shell.is-stage.is-side-panes .stage-right-pane .marble-tools button {
   flex: 1 1 calc(50% - 6px);
   pointer-events: auto;
 }
 
-/* Animated win celebration over the board stage. */
+/* Animated win celebration — pure overlay, never affects stage/canvas layout. */
 .win-celebration {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   z-index: 45;
   display: grid;
   place-items: center;
   padding: 16px;
   background: rgba(12, 10, 8, 0.28);
   animation: win-celebration-in 420ms ease-out both;
+  pointer-events: auto;
 }
 
 .win-celebration-card {

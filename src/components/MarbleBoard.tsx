@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { StagePortal } from './StagePortal'
+import { STAGE_MENU_BODY_ID, STAGE_RIGHT_TOOLS_ID, StagePortal } from './StagePortal'
 import type { BoardOrientation } from '../types'
 import { CRYSTAL_ENABLED, type BoardQuality, type ThreeDLook } from '../lib/boardView'
 import { STAGE_FIT_INSET, stageSidePaneFitInset } from '../lib/stageLayout'
@@ -172,13 +172,14 @@ export function MarbleBoard({
     return () => window.removeEventListener('resize', onResize)
   }, [stageFit, sidePanes])
 
-  const portalTools = stageFit && menuOpen && !sidePanes
+  const portalTools = (stageFit && menuOpen && !sidePanes) || sidePanes
+  const toolsHostId = sidePanes ? STAGE_RIGHT_TOOLS_ID : STAGE_MENU_BODY_ID
 
   return (
     <div className="marble-board" data-look={look}>
       <div className="marble-stage" ref={stageRef}>
         <canvas key={generation} ref={canvasRef} className="marble-canvas" aria-hidden="true" />
-        <StagePortal active={portalTools}>
+        <StagePortal active={portalTools} hostId={toolsHostId}>
           <div className="marble-tools">
             <button type="button" onClick={() => sceneRef.current?.resetView()}>
               Reset view
