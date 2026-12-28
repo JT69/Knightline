@@ -7,10 +7,13 @@ import {
   pullOpens,
   STAGE_FIT_INSET,
   STAGE_REVIEW_WIDTH,
+  STAGE_SIDE_PANE_GAP,
   STAGE_SIDE_PANE_MIN_MARGIN,
   stageFlatBoardSidePx,
   stageFlatSideMarginPx,
   stageFlatSidePanesFit,
+  stageSidePaneFitInset,
+  stageSidePaneWidthPx,
 } from './stageLayout.ts'
 
 test('phones in portrait and landscape stay off the laptop stage', () => {
@@ -99,6 +102,16 @@ test('desktop flat side panes use empty margins without shrinking the board', ()
   const tallBoard = stageFlatBoardSidePx(1440, 1200)
   assert.ok(stageFlatBoardSidePx(1440, 1200, { reviewOpen: true }) < tallBoard)
   assert.equal(stageFlatSideMarginPx(1440, 1200), Math.floor((1440 - tallBoard) / 2))
+
+  // 3D camera insets match the permanent side panes so corners stay clear.
+  const inset = stageSidePaneFitInset(1280, 800)
+  const pane = stageSidePaneWidthPx(1280, 800)
+  assert.equal(pane, Math.min(320, margin - STAGE_SIDE_PANE_GAP * 2))
+  assert.equal(inset.left, pane + STAGE_SIDE_PANE_GAP)
+  assert.equal(inset.right, pane + STAGE_SIDE_PANE_GAP)
+  assert.equal(inset.top, STAGE_FIT_INSET.top)
+  assert.equal(inset.bottom, STAGE_FIT_INSET.bottom)
+  assert.ok(inset.left >= STAGE_SIDE_PANE_MIN_MARGIN)
 })
 
 test('the full screen button stays hidden when the browser does not allow it', () => {

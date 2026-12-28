@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { StagePortal } from './StagePortal'
 import type { BoardOrientation } from '../types'
 import { CRYSTAL_ENABLED, type BoardQuality, type ThreeDLook } from '../lib/boardView'
+import { STAGE_FIT_INSET, stageSidePaneFitInset } from '../lib/stageLayout'
 import type { BoardMarks } from '../marble/board'
 import { bindMarblePointer } from '../marble/pointer'
 import type { MarbleScene } from '../marble/scene'
@@ -15,10 +16,22 @@ export type MarbleBoardProps = {
   onReady: () => void
   onFail: () => void
   stageFit?: boolean
+  sidePanes?: boolean
   menuOpen?: boolean
 }
 
-export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, onFail, stageFit = false, menuOpen = false }: MarbleBoardProps) {
+export function MarbleBoard({
+  look,
+  fen,
+  orientation,
+  marks,
+  onSquare,
+  onReady,
+  onFail,
+  stageFit = false,
+  sidePanes = false,
+  menuOpen = false,
+}: MarbleBoardProps) {
   const stageRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<MarbleScene | null>(null)
@@ -33,6 +46,7 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
   const recoveries = useRef(0)
   const qualityRef = useRef(quality)
   const stageFitRef = useRef(stageFit)
+  const sidePanesRef = useRef(sidePanes)
 
   useEffect(() => {
     fenRef.current = fen
@@ -43,7 +57,19 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
     failRef.current = onFail
     qualityRef.current = quality
     stageFitRef.current = stageFit
+    sidePanesRef.current = sidePanes
   })
+
+  const applyStageFit = (scene: MarbleScene) => {
+    if (!stageFitRef.current) {
+      scene.setStageFit(false)
+      return
+    }
+    const inset = sidePanesRef.current
+      ? stageSidePaneFitInset(window.innerWidth, window.innerHeight)
+      : STAGE_FIT_INSET
+    scene.setStageFit(true, inset)
+  }
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -85,7 +111,7 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
         scene.setOrientation(orientationRef.current)
         scene.setPosition(fenRef.current, false)
         scene.setMarks(marksRef.current)
-        scene.setStageFit(stageFitRef.current)
+        applyStageFit(scene)
         unbind = bindMarblePointer(
           canvas,
           scene,
@@ -105,7 +131,12 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
       })
       .catch(fail)
 
-    const observer = new ResizeObserver(() => sceneRef.current?.resize())
+    const observer = new ResizeObserver(() => {
+      const scene = sceneRef.current
+      if (!scene) return
+      applyStageFit(scene)
+      scene.resize()
+    })
     observer.observe(host)
     return () => {
       cancelled = true
@@ -133,14 +164,21 @@ export function MarbleBoard({ look, fen, orientation, marks, onSquare, onReady, 
   }, [quality])
 
   useEffect(() => {
-    sceneRef.current?.setStageFit(stageFit)
-  }, [stageFit])
+    const scene = sceneRef.current
+    if (!scene) return
+    applyStageFit(scene)
+    const onResize = () => applyStageFit(scene)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [stageFit, sidePanes])
+
+  const portalTools = stageFit && menuOpen && !sidePanes
 
   return (
     <div className="marble-board" data-look={look}>
       <div className="marble-stage" ref={stageRef}>
         <canvas key={generation} ref={canvasRef} className="marble-canvas" aria-hidden="true" />
-        <StagePortal active={stageFit && menuOpen}>
+        <StagePortal active={portalTools}>
           <div className="marble-tools">
             <button type="button" onClick={() => sceneRef.current?.resetView()}>
               Reset view

@@ -300,8 +300,11 @@ export async function createThemeScene(options: ThemeSceneOptions): Promise<Marb
         invalidate()
       },
       resize,
-      setStageFit(on: boolean) {
-        rig.setFitInset(on ? STAGE_FIT_INSET : null, on && crystalLook ? CRYSTAL_FRAME_BOTTOM : undefined)
+      setStageFit(on: boolean, inset?: { top: number; right: number; bottom: number; left: number } | null) {
+        rig.setFitInset(
+          on ? (inset ?? STAGE_FIT_INSET) : null,
+          on && crystalLook ? CRYSTAL_FRAME_BOTTOM : undefined,
+        )
         resize()
       },
       squareAt(clientX, clientY) {

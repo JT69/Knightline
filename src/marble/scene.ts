@@ -19,7 +19,7 @@ export interface MarbleScene {
   resetView: () => void
   topView: () => void
   resize: () => void
-  setStageFit: (on: boolean) => void
+  setStageFit: (on: boolean, inset?: { top: number; right: number; bottom: number; left: number } | null) => void
   squareAt: (clientX: number, clientY: number) => string | null
   squareScreen: (square: string) => { x: number; y: number }
   stats: () => { triangles: number; calls: number }
@@ -312,8 +312,8 @@ export async function createMarbleScene(options: MarbleSceneOptions): Promise<Ma
       invalidate()
     },
     resize,
-    setStageFit(on) {
-      rig.setFitInset(on ? STAGE_FIT_INSET : null)
+    setStageFit(on, inset) {
+      rig.setFitInset(on ? (inset ?? STAGE_FIT_INSET) : null)
       resize()
     },
     squareAt(clientX, clientY) {

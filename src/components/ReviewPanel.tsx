@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { betterMoveUci, type ReviewSummary } from '../lib/review'
 import { graphPoint } from '../lib/review'
 import { formatScore } from '../lib/chessUtils'
@@ -10,13 +11,24 @@ type ReviewPanelProps = {
   moveCount: number
   onJump: (ply: number) => void
   onClose: () => void
+  /** Bumped when a live win auto-opens review so keyboard focus lands here. */
+  focusToken?: number
 }
 
 const ORDER: MoveQuality[] = ['Book', 'Best', 'Good', 'Inaccuracy', 'Mistake', 'Blunder']
 
-export function ReviewPanel({ progress, review, activePly, moveCount, onJump, onClose }: ReviewPanelProps) {
+export function ReviewPanel({
+  progress,
+  review,
+  activePly,
+  moveCount,
+  onJump,
+  onClose,
+  focusToken,
+}: ReviewPanelProps) {
   const width = 320
   const height = 88
+  const rootRef = useRef<HTMLElement | null>(null)
   const points = review?.moves ?? []
   const coords = points.map((move, index) => {
     const x = points.length === 1 ? width / 2 : (index / (points.length - 1)) * width
@@ -27,8 +39,16 @@ export function ReviewPanel({ progress, review, activePly, moveCount, onJump, on
   const current = review?.moves.find((move) => move.ply === activePly) ?? null
   const maxPly = review?.moves.length ?? moveCount
 
+  useEffect(() => {
+    if (focusToken == null) return
+    const root = rootRef.current
+    if (!root) return
+    root.focus({ preventScroll: false })
+    root.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [focusToken])
+
   return (
-    <aside className="review-drawer" aria-label="Game review">
+    <aside className="review-drawer" aria-label="Game review" ref={rootRef} tabIndex={-1}>
       <div className="dialog-header">
         <h2>Game review</h2>
         <button type="button" className="icon-button" onClick={onClose} aria-label="Close review">

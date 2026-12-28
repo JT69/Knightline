@@ -8,6 +8,7 @@ import { MoveHistory } from './MoveHistory'
 import { PlayerBar } from './PlayerBar'
 import { PromotionDialog } from './PromotionDialog'
 import { ReviewPanel } from './ReviewPanel'
+import { WinCelebration } from './WinCelebration'
 import { StagePortal } from './StagePortal'
 import { isPromotionMove, legalTargets, parseUciMove } from '../lib/chessUtils'
 import { hintForPosition, hintResultIsCurrent } from '../lib/hint'
@@ -40,6 +41,13 @@ import { betterMoveUci, classifyMove, scoreToCp, summarize, terminalScore, type 
 import { playSound, unlockAudio, type SoundKind } from '../lib/sounds'
 import { supabase } from '../lib/supabaseClient'
 import { StockfishEngine, type SearchResult } from '../lib/engine'
+import {
+  decisiveWinFromOnline,
+  shouldTriggerWinCelebration,
+  WIN_CELEBRATION_AUTO_MS,
+  WIN_CELEBRATION_REVIEW_DELAY_MS,
+  type WinCelebrationContent,
+} from '../lib/winCelebration'
 import { START_FEN, type PromotionPiece } from '../types'
 
 type OnlineGameProps = {
@@ -53,7 +61,7 @@ type OnlineGameProps = {
   onOpenCode: (code: string) => void
   stageFit?: boolean
   menuOpen?: boolean
-  /** Desktop flat view with permanent left/right panes (no pull-down Menu). */
+  /** Desktop view with permanent left/right panes (no pull-down Menu). */
   sidePanes?: boolean
   onThreeDFail?: () => void
   onMenuClose?: () => void
@@ -91,15 +99,40 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
   const [reviewOpen, setReviewOpen] = useState(false)
   const [review, setReview] = useState<ReviewSummary | null>(null)
   const [reviewProgress, setReviewProgress] = useState<number | null>(null)
+  const [winBanner, setWinBanner] = useState<WinCelebrationContent | null>(null)
+  const [reviewFocusToken, setReviewFocusToken] = useState(0)
   const gameRef = useRef<ChessGameRow | null>(null)
   const savedFinish = useRef('')
+  const sawLivePlay = useRef(false)
+  const celebratedKeyRef = useRef<string | null>(null)
+  const winReviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const winDismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const heardMoves = useRef(-1)
   const flagSent = useRef(false)
   const boardRef = useRef<HTMLDivElement | null>(null)
   gameRef.current = game
 
+  const clearWinTimers = () => {
+    if (winReviewTimer.current) {
+      clearTimeout(winReviewTimer.current)
+      winReviewTimer.current = null
+    }
+    if (winDismissTimer.current) {
+      clearTimeout(winDismissTimer.current)
+      winDismissTimer.current = null
+    }
+  }
+
+  const beginWinReview = (moveCount: number) => {
+    onMenuClose?.()
+    setReviewOpen(true)
+    if (moveCount > 0) setViewPly(moveCount - 1)
+    setReviewFocusToken((token) => token + 1)
+  }
+
   const applyRow = (next: ChessGameRow | null) => {
     if (!next) return
+    if (next.status === 'waiting' || next.status === 'active') sawLivePlay.current = true
     setGame((current) => (!current || next.version >= current.version ? next : current))
     setSeat(seatOf(next))
     const mine = seatOf(next)
@@ -119,6 +152,43 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
       }
     }
   }
+
+  useEffect(() => {
+    if (!game || game.status !== 'finished') return
+    const content = decisiveWinFromOnline({
+      result: game.result,
+      resultReason: game.result_reason,
+      seat,
+      whiteName: game.white_name,
+      blackName: game.black_name,
+    })
+    const gameKey = `${game.code}:${game.result}:${game.result_reason}:${game.moves.length}`
+    if (
+      !shouldTriggerWinCelebration({
+        content,
+        moveCount: game.moves.length,
+        historyView: false,
+        liveSession: sawLivePlay.current,
+        gameKey,
+        alreadyShownKey: celebratedKeyRef.current,
+      })
+    ) {
+      return
+    }
+    celebratedKeyRef.current = gameKey
+    setWinBanner(content)
+    clearWinTimers()
+    const moveCount = game.moves.length
+    winReviewTimer.current = setTimeout(() => {
+      beginWinReview(moveCount)
+    }, WIN_CELEBRATION_REVIEW_DELAY_MS)
+    winDismissTimer.current = setTimeout(() => {
+      setWinBanner(null)
+    }, WIN_CELEBRATION_AUTO_MS)
+    // Timers clear on unmount / dismiss only — game row updates must not cancel them.
+  }, [game, seat])
+
+  useEffect(() => () => clearWinTimers(), [])
 
   useEffect(() => {
     let cancelled = false
@@ -648,6 +718,7 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
               }}
               onDrop={(from, to) => move(from as Square, to as Square)}
               stageFit={stageFit}
+              sidePanes={sidePanes}
               menuOpen={menuOpen}
               onThreeDFail={onThreeDFail}
             />
@@ -849,10 +920,27 @@ export function OnlineGame({ code, theme, pieceSet, boardView, keepAwake, muted,
           activePly={reviewOpen && shownPly < sans.length ? shownPly + 1 : shownPly}
           moveCount={sans.length}
           onJump={(ply) => jump(Math.max(0, ply - 1))}
+          focusToken={reviewFocusToken}
           onClose={() => {
             setReviewOpen(false)
             setReviewProgress(null)
             setViewPly(null)
+          }}
+        />
+      ) : null}
+      {winBanner ? (
+        <WinCelebration
+          headline={winBanner.headline}
+          reasonLabel={winBanner.reasonLabel}
+          youWon={winBanner.youWon}
+          onDismiss={() => {
+            clearWinTimers()
+            setWinBanner(null)
+          }}
+          onReview={() => {
+            clearWinTimers()
+            setWinBanner(null)
+            beginWinReview(sans.length)
           }}
         />
       ) : null}

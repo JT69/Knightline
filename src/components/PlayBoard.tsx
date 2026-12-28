@@ -27,6 +27,7 @@ export type PlayBoardProps = {
   onSquare: (square: string) => void
   onDrop: (from: string, to: string) => boolean
   stageFit?: boolean
+  sidePanes?: boolean
   menuOpen?: boolean
   onThreeD?: (showing: boolean) => void
   onThreeDFail?: () => void
@@ -135,6 +136,7 @@ export function PlayBoard(props: PlayBoardProps) {
               setFailed(true)
             }}
             stageFit={props.stageFit}
+            sidePanes={props.sidePanes}
             menuOpen={props.menuOpen}
           />
         </Suspense>

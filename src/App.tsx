@@ -19,8 +19,8 @@ import { currentAccount } from './lib/account'
 import { botGameResult } from './lib/gameResult'
 import { newBotGameCode, saveBotGame, type HistoryGame } from './lib/history'
 import { ReviewPanel } from './components/ReviewPanel'
+import { WinCelebration } from './components/WinCelebration'
 import { StageMenu, useBrowserFullscreen, useFlatSidePanes, useLaptopStage } from './components/StageMenu'
-import { isThreeDView } from './lib/boardView'
 import { StagePortal } from './components/StagePortal'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
 import { nextSelectedSquare } from './lib/selection'
@@ -42,6 +42,13 @@ import {
 } from './lib/aiMoveDelay'
 import { botBudget, DEFAULT_ELO } from './lib/difficulty'
 import { StockfishEngine } from './lib/engine'
+import {
+  decisiveWinFromBotGame,
+  shouldTriggerWinCelebration,
+  WIN_CELEBRATION_AUTO_MS,
+  WIN_CELEBRATION_REVIEW_DELAY_MS,
+  type WinCelebrationContent,
+} from './lib/winCelebration'
 import { replayTo } from './lib/replay'
 import {
   betterMoveUci,
@@ -319,12 +326,19 @@ export default function App() {
   const sidePanesFit = useFlatSidePanes()
   const fullscreen = useBrowserFullscreen()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [winBanner, setWinBanner] = useState<WinCelebrationContent | null>(null)
+  const [reviewFocusToken, setReviewFocusToken] = useState(0)
+  const celebratedKeyRef = useRef<string | null>(null)
+  const prevOverRef = useRef(
+    restored.resigned || Boolean(restored.timeout) || restored.game.isGameOver(),
+  )
+  const winReviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const winDismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Same maximized desktop stage for 3D and flat so switching board views stays unified.
   const stage = laptop && !atHome
-  const flatStage = stage && !isThreeDView(settings.boardView)
-  // Permanent left/right panes when flat margins are wide enough; otherwise keep the Menu.
-  const flatSides = flatStage && sidePanesFit
-  const stageMenu = stage && !flatSides
+  // Permanent left/right panes for flat and 3D when side margins are wide enough.
+  const sidePanes = stage && sidePanesFit
+  const stageMenu = stage && !sidePanes
   const portalMenu = stageMenu && menuOpen
 
   settingsRef.current = settings
@@ -368,6 +382,70 @@ export default function App() {
     if (reviewOpen || boardOpen || accountOpen || importOpen) setMenuOpen(false)
   }, [reviewOpen, boardOpen, accountOpen, importOpen])
   overRef.current = over
+
+  const clearWinTimers = useCallback(() => {
+    if (winReviewTimer.current) {
+      clearTimeout(winReviewTimer.current)
+      winReviewTimer.current = null
+    }
+    if (winDismissTimer.current) {
+      clearTimeout(winDismissTimer.current)
+      winDismissTimer.current = null
+    }
+  }, [])
+
+  const clearWinCelebration = useCallback(() => {
+    clearWinTimers()
+    setWinBanner(null)
+  }, [clearWinTimers])
+
+  const beginWinReview = useCallback(() => {
+    thinkingToken.current += 1
+    void engineRef.current?.stop()
+    setReviewOpen(true)
+    const moves = gameRef.current.history().length
+    if (moves > 0) setViewPly(moves - 1)
+    setReviewFocusToken((token) => token + 1)
+  }, [])
+
+  useEffect(() => {
+    const becameOver = over && !prevOverRef.current
+    prevOverRef.current = over
+    if (!becameOver || historyView || atHome || onlineCode) return
+
+    const content = decisiveWinFromBotGame(
+      gameRef.current,
+      resignedRef.current,
+      timeoutRef.current,
+      playerColorRef.current,
+    )
+    const gameKey = gameRef.current.pgn()
+    if (
+      !shouldTriggerWinCelebration({
+        content,
+        moveCount: gameRef.current.history().length,
+        historyView,
+        liveSession: true,
+        gameKey,
+        alreadyShownKey: celebratedKeyRef.current,
+      })
+    ) {
+      return
+    }
+
+    celebratedKeyRef.current = gameKey
+    setWinBanner(content)
+    clearWinTimers()
+    winReviewTimer.current = setTimeout(() => {
+      beginWinReview()
+    }, WIN_CELEBRATION_REVIEW_DELAY_MS)
+    winDismissTimer.current = setTimeout(() => {
+      setWinBanner(null)
+    }, WIN_CELEBRATION_AUTO_MS)
+    // Do not clear timers on effect re-runs — only unmount / dismiss / new game.
+  }, [atHome, beginWinReview, clearWinTimers, historyView, onlineCode, over])
+
+  useEffect(() => () => clearWinTimers(), [clearWinTimers])
 
   const livePly = snapshot.moves.length
   const viewing = viewPly !== null && viewPly < livePly
@@ -926,6 +1004,9 @@ export default function App() {
   }, [boardFen, coach, hintArrow, live])
 
   const resetBoardState = (color: Color) => {
+    clearWinCelebration()
+    celebratedKeyRef.current = null
+    prevOverRef.current = false
     setResigned(false)
     setTimeoutResult(null)
     resignedRef.current = false
@@ -994,6 +1075,7 @@ export default function App() {
 
   const enterOnline = (code: string) => {
     haltEngine()
+    clearWinCelebration()
     setThinking(false)
     setHinting(false)
     setReviewOpen(false)
@@ -1064,6 +1146,7 @@ export default function App() {
     setLiveDraft(liveFrom(current))
     setMatchDraft(matchFrom(current))
     haltEngine()
+    clearWinCelebration()
     setThinking(false)
     setHinting(false)
     setReviewOpen(false)
@@ -1132,6 +1215,8 @@ export default function App() {
     const current = gameRef.current
     if (current.history().length === 0) return
     haltEngine()
+    clearWinCelebration()
+    celebratedKeyRef.current = null
     setThinking(false)
     setHinting(false)
     setResigned(false)
@@ -1147,6 +1232,7 @@ export default function App() {
     while (current.history().length > 0 && current.turn() !== playerColor) {
       current.undo()
     }
+    prevOverRef.current = current.isGameOver()
     const remaining = current.history().length
     const snap = clockStackRef.current[remaining]
     clockStackRef.current = clockStackRef.current.slice(0, remaining)
@@ -1276,7 +1362,7 @@ export default function App() {
 
   return (
     <div
-      className={`${showEval && !onlineCode ? 'app-shell has-eval' : 'app-shell'}${onlineCode && !atHome ? ' is-online' : ''}${reviewOpen ? ' is-review' : ''}${stage ? ' is-stage' : ''}${flatSides ? ' is-flat-sides' : ''}${stageMenu && menuOpen ? ' menu-open' : ''}`}
+      className={`${showEval && !onlineCode ? 'app-shell has-eval' : 'app-shell'}${onlineCode && !atHome ? ' is-online' : ''}${reviewOpen ? ' is-review' : ''}${stage ? ' is-stage' : ''}${sidePanes ? ' is-side-panes' : ''}${stageMenu && menuOpen ? ' menu-open' : ''}`}
       data-theme={settings.theme}
     >
       {stageMenu ? (
@@ -1305,7 +1391,7 @@ export default function App() {
           </div>
         </div>
         <div className="top-actions">
-          {flatSides && fullscreen.supported ? (
+          {sidePanes && fullscreen.supported ? (
             <button type="button" className="secondary-button" onClick={fullscreen.toggle}>
               {fullscreen.active ? 'Leave full screen' : 'Full screen'}
             </button>
@@ -1420,7 +1506,7 @@ export default function App() {
           onOpenCode={enterOnline}
           stageFit={stage}
           menuOpen={menuOpen}
-          sidePanes={flatSides}
+          sidePanes={sidePanes}
           onMenuClose={() => setMenuOpen(false)}
         />
       ) : null}
@@ -1474,6 +1560,7 @@ export default function App() {
                 onSquare={(square) => onSquareClick({ square })}
                 onDrop={(from, to) => applyMove(from as Square, to as Square)}
                 stageFit={stage}
+                sidePanes={sidePanes}
                 menuOpen={menuOpen}
               />
             </div>
@@ -1663,11 +1750,29 @@ export default function App() {
           activePly={review?.moves.some((move) => move.ply === shownPly + 1) ? shownPly + 1 : shownPly}
           moveCount={snapshot.moves.length}
           onJump={jumpReview}
+          focusToken={reviewFocusToken}
           onClose={() => {
             setReviewOpen(false)
             setReviewProgress(null)
             setViewPly(null)
             setResumeTick((value) => value + 1)
+          }}
+        />
+      ) : null}
+
+      {winBanner ? (
+        <WinCelebration
+          headline={winBanner.headline}
+          reasonLabel={winBanner.reasonLabel}
+          youWon={winBanner.youWon}
+          onDismiss={() => {
+            clearWinTimers()
+            setWinBanner(null)
+          }}
+          onReview={() => {
+            clearWinTimers()
+            setWinBanner(null)
+            beginWinReview()
           }}
         />
       ) : null}

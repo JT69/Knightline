@@ -20,7 +20,7 @@ export function useLaptopStage(): boolean {
   return on
 }
 
-/** Whether the desktop flat stage has room for permanent left/right panes. */
+/** Whether the desktop stage (flat or 3D) has room for permanent left/right panes. */
 export function useFlatSidePanes(): boolean {
   const [on, setOn] = useState(() =>
     typeof window === 'undefined' ? false : stageFlatSidePanesFit(window.innerWidth, window.innerHeight),
