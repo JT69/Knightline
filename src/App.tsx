@@ -35,6 +35,11 @@ import {
   tickClock,
   type Clock,
 } from './lib/clock'
+import {
+  aiMoveDelaySignalsFromGame,
+  computeAiMoveDelayMs,
+  computeRemainingAiDelayMs,
+} from './lib/aiMoveDelay'
 import { botBudget, DEFAULT_ELO } from './lib/difficulty'
 import { StockfishEngine } from './lib/engine'
 import { replayTo } from './lib/replay'
@@ -545,6 +550,22 @@ export default function App() {
     const fen = snapshot.fen
     const mode = settings.mode
     let cancelled = false
+    let delayTimer: ReturnType<typeof setTimeout> | undefined
+    let settleDelay: (() => void) | undefined
+
+    const waitForAiPause = (ms: number) =>
+      new Promise<void>((resolve) => {
+        if (ms <= 0) {
+          resolve()
+          return
+        }
+        settleDelay = resolve
+        delayTimer = setTimeout(() => {
+          settleDelay = undefined
+          delayTimer = undefined
+          resolve()
+        }, ms)
+      })
 
     const run = async () => {
       const pending = pendingGradeRef.current
@@ -591,6 +612,7 @@ export default function App() {
 
       if (gameRef.current.turn() !== playerColorRef.current) {
         setThinking(true)
+        const thinkStartedAt = performance.now()
         const remaining = clockRef.current.limited
           ? gameRef.current.turn() === 'w'
             ? clockRef.current.whiteMs
@@ -608,6 +630,23 @@ export default function App() {
             setThinking(false)
             return
           }
+
+          const engineElapsedMs = performance.now() - thinkStartedAt
+          const delaySignals = aiMoveDelaySignalsFromGame(gameRef.current, {
+            elo: settingsRef.current.elo,
+            engineElapsedMs,
+            movetimeBudgetMs: budget.movetime,
+            searchDepth: played.score.depth,
+          })
+          const targetDelayMs = computeAiMoveDelayMs(delaySignals)
+          const pauseMs = computeRemainingAiDelayMs(targetDelayMs, engineElapsedMs)
+          // Keep the thinking indicator on through any remaining artificial pause.
+          await waitForAiPause(pauseMs)
+          if (cancelled || token !== thinkingToken.current) {
+            if (token === thinkingToken.current) setThinking(false)
+            return
+          }
+
           const mover = gameRef.current.turn()
           clockStackRef.current.push({
             whiteMs: clockRef.current.whiteMs,
@@ -660,6 +699,8 @@ export default function App() {
     void run()
     return () => {
       cancelled = true
+      if (delayTimer !== undefined) clearTimeout(delayTimer)
+      settleDelay?.()
     }
   }, [
     atHome,
