@@ -12,6 +12,24 @@ export function laptopStageMatches(width: number, height: number): boolean {
   return width >= LAPTOP_MIN_WIDTH && height >= LAPTOP_MIN_HEIGHT
 }
 
+/**
+ * Pixel side length for the centered 1:1 flat board on the laptop stage.
+ * Matches the STAGE_FIT_INSET used by the 3D camera fit, and shrinks when
+ * Game Review claims the right-hand drawer.
+ */
+export function stageFlatBoardSidePx(
+  viewWidth: number,
+  viewHeight: number,
+  options?: { reviewOpen?: boolean; reviewWidth?: number; inset?: typeof STAGE_FIT_INSET },
+): number {
+  const inset = options?.inset ?? STAGE_FIT_INSET
+  const review =
+    options?.reviewOpen === true ? (options.reviewWidth ?? STAGE_REVIEW_WIDTH) : 0
+  const availW = viewWidth - inset.left - inset.right - Math.max(0, review)
+  const availH = viewHeight - inset.top - inset.bottom
+  return Math.max(0, Math.floor(Math.min(availW, availH)))
+}
+
 export function pullOpens(deltaY: number, threshold = 28): boolean {
   return deltaY >= threshold
 }

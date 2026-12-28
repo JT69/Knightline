@@ -22,7 +22,6 @@ import { ReviewPanel } from './components/ReviewPanel'
 import { StageMenu, useBrowserFullscreen, useLaptopStage } from './components/StageMenu'
 import { StagePortal } from './components/StagePortal'
 import { isPromotionMove, legalTargets, opposite, parseUciMove } from './lib/chessUtils'
-import { isThreeDView } from './lib/boardView'
 import { nextSelectedSquare } from './lib/selection'
 import { bindWakeLockVisibility, setWakeLockWanted } from './lib/wakeLock'
 import {
@@ -317,9 +316,9 @@ export default function App() {
   const boardFrameRef = useRef<HTMLDivElement | null>(null)
   const laptop = useLaptopStage()
   const fullscreen = useBrowserFullscreen()
-  const [threeDFailed, setThreeDFailed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const stage = laptop && !atHome && isThreeDView(settings.boardView) && !threeDFailed
+  // Same maximized desktop stage for 3D and flat so switching board views stays unified.
+  const stage = laptop && !atHome
 
   settingsRef.current = settings
   playerColorRef.current = playerColor
@@ -351,10 +350,6 @@ export default function App() {
       })
       .catch(() => undefined)
   }, [atHome, historyView, onlineCode, over, playerColor, resigned, snapshot.moves, snapshot.pgn, timeoutResult])
-
-  useEffect(() => {
-    setThreeDFailed(false)
-  }, [settings.boardView, onlineCode])
 
   useEffect(() => {
     if (!stage) setMenuOpen(false)
@@ -1413,7 +1408,6 @@ export default function App() {
           onOpenCode={enterOnline}
           stageFit={stage}
           menuOpen={menuOpen}
-          onThreeDFail={() => setThreeDFailed(true)}
           onMenuClose={() => setMenuOpen(false)}
         />
       ) : null}
@@ -1468,7 +1462,6 @@ export default function App() {
                 onDrop={(from, to) => applyMove(from as Square, to as Square)}
                 stageFit={stage}
                 menuOpen={menuOpen}
-                onThreeDFail={() => setThreeDFailed(true)}
               />
             </div>
           </div>

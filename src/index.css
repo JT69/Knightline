@@ -1572,6 +1572,37 @@ html.stage-lock #root {
   background: #161310;
 }
 
+/* Flat board: same maximized stage as 3D — centered 1:1 square inside STAGE_FIT_INSET. */
+.app-shell.is-stage .play-board:not(.is-3d) {
+  box-sizing: border-box;
+  container-type: size;
+  padding: 52px 16px 62px;
+  display: grid;
+  place-items: center;
+  background: #161310;
+}
+
+.app-shell.is-stage .play-board:not(.is-3d) .board-flat {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1;
+}
+
+.app-shell.is-stage .board-fallback {
+  position: fixed;
+  z-index: 22;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(20, 17, 14, 0.78);
+}
+
 .app-shell.is-stage .player-bar {
   position: fixed;
   z-index: 22;
